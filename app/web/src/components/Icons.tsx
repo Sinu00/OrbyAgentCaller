@@ -1,0 +1,61 @@
+type P = { size?: number }
+const s = (size = 26) => ({ width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const })
+
+export const Phone = ({ size }: P) => (
+  <svg {...s(size)} fill="currentColor" stroke="none">
+    <path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z" />
+  </svg>
+)
+export const PhoneDown = ({ size }: P) => (
+  <svg {...s(size)} fill="currentColor" stroke="none">
+    <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .4-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85a1 1 0 0 1-1.4-.02L.29 13.06a1 1 0 0 1 0-1.41A16.9 16.9 0 0 1 12 7c4.55 0 8.67 1.77 11.71 4.65a1 1 0 0 1 0 1.41l-2.48 2.49a1 1 0 0 1-1.4.02 11 11 0 0 0-2.67-1.85 1 1 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9Z" />
+  </svg>
+)
+export const MicOff = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6" />
+    <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2c0 .4-.03.8-.1 1.18M12 19v3M8 22h8M2 2l20 20" />
+  </svg>
+)
+export const Mic = ({ size }: P) => (
+  <svg {...s(size)}>
+    <rect x="9" y="2" width="6" height="12" rx="3" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8" />
+  </svg>
+)
+export const Message = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L3 21l1.4-5.1A8.5 8.5 0 1 1 21 12Z" />
+  </svg>
+)
+export const Bell = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+)
+export const Clock = ({ size }: P) => (
+  <svg {...s(size)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+)
+export const ArrowIn = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M17 7 7 17M16 17H7V8" />
+  </svg>
+)
+export const ArrowOut = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </svg>
+)
+export const Waves = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
+  </svg>
+)
+export const Share = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+  </svg>
+)
