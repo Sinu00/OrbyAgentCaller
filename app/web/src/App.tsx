@@ -115,8 +115,8 @@ export function App() {
     const live = state?.agents ?? []
     return CATALOG.map((c) => {
       const a = live.find((x) => x.id === c.id)
-      return { ...c, name: a?.name ?? c.name, connected: !!a?.connected }
-    }).concat(live.filter((a) => !CATALOG.some((c) => c.id === a.id)).map((a) => ({ ...a, channel: 'iMessage' })))
+      return { ...c, name: a?.name ?? c.name, connected: !!a?.connected, rules_sent: !!a?.rules_sent }
+    }).concat(live.filter((a) => !CATALOG.some((c) => c.id === a.id)).map((a) => ({ ...a, channel: 'iMessage', rules_sent: !!a.rules_sent })))
   }, [state?.agents])
 
   if (signedIn === null) return <Backdrop />
@@ -220,7 +220,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
 
 // ---- home ------------------------------------------------------------------------------------
 
-type AgentView = { id: string; name: string; channel: string; connected: boolean }
+type AgentView = { id: string; name: string; channel: string; connected: boolean; rules_sent?: boolean }
 
 function Home({ state, agents, onCall, say }: { state: AppState | null; agents: AgentView[]; onCall: (agent: string) => void; say: (m: string) => void }) {
   const [selected, setSelected] = useState('instinct')
@@ -238,7 +238,6 @@ function Home({ state, agents, onCall, say }: { state: AppState | null; agents: 
   const lastCall = state?.calls.find((c) => c.agent === agent.id && (c.status === 'ended' || c.status === 'connected'))
   const recent = (state?.calls ?? []).filter((c) => c.status !== 'connecting').slice(0, 6)
 
-  const taught = !!state?.taught?.[agent.id]
   const teach = state?.teaching?.[agent.id]
   const startTeach = async () => {
     try {
@@ -326,7 +325,14 @@ function Home({ state, agents, onCall, say }: { state: AppState | null; agents: 
                 <small>{lastCall ? 'Last call' : 'How it works'}</small>
                 {lastCall
                   ? `${ago(lastCall.created_at)}${duration(lastCall.connected_at, lastCall.ended_at) ? ' · ' + duration(lastCall.connected_at, lastCall.ended_at) : ''}`
-                  : `Answers in its own voice. Give it a few seconds to think.`}
+                  : agent.rules_sent
+                    ? `Answers in its own voice. Give it a few seconds to think.`
+                    : `Your first call teaches ${agent.name} how calls work.`}
+                {agent.rules_sent && online && (
+                  <button className="link" onClick={startTeach}>
+                    Resend call rules
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -349,23 +355,14 @@ function Home({ state, agents, onCall, say }: { state: AppState | null; agents: 
           </span>
         </div>
 
-        {online && agent.connected && teach?.state === 'waiting' && (
-          <div className="notice glass enter">
-            <Message size={22} />
-            <p>
-              <b>Sent {agent.name} the call rules.</b> Waiting for its reply
-              <span className="thinking-dots"><i /><i /><i /></span>
-            </p>
-          </div>
-        )}
         {agent.connected && teach?.state === 'done' && dismissedTeach !== teach.at && (
           <div className="notice glass enter">
             <Message size={22} />
             <p>
-              <b>{agent.name} {teach.voice ? 'said' : 'replied'}:</b> “{teach.text}”
+              <b>Call rules:</b> {teach.text}
             </p>
             <button className="small" onClick={() => setDismissedTeach(teach.at)}>
-              Nice
+              OK
             </button>
           </div>
         )}
@@ -377,17 +374,6 @@ function Home({ state, agents, onCall, say }: { state: AppState | null; agents: 
             </p>
             <button className="small" onClick={startTeach}>
               Retry
-            </button>
-          </div>
-        )}
-        {online && agent.connected && !taught && !teach && (
-          <div className="notice glass">
-            <Message size={22} />
-            <p>
-              <b>Teach {agent.name} how calls work.</b> One message so it knows when you're on a call and answers by voice.
-            </p>
-            <button className="small" onClick={startTeach}>
-              Teach
             </button>
           </div>
         )}

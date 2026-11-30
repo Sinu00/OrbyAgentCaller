@@ -13,7 +13,7 @@ The agents have no calling API, so the chat is the pipe. What you say is recorde
 
 - **Call your agent.** A warm, frosted-glass phone app with a living orb for each agent that blinks, listens, thinks and speaks.
 - **Your agent calls you.** When the agent messages you on its own (a reminder, an update), your phone gets "📞 Instinct is calling". Answer and the call opens with what it said.
-- **Teach the agent the call protocol.** One tap sends the agent the rules: `📞 CALL STARTED` means a live voice call, reply only with short voice notes, ask to repeat if a transcript looks wrong, `📞 CALL ENDED` goes back to texting, and start a message with 📞 to call me.
+- **The first call teaches the agent the protocol.** Its opening message carries the rules (`📞 CALL STARTED` means a live voice call, reply only with short voice notes in my language, ask to repeat if unclear, `📞 CALL ENDED` goes back to texting, start a message with 📞 to call me) and asks the agent to just say hi. Later calls only send the short opener; when the rules change, the next call teaches them again.
 
 ## How it's built
 

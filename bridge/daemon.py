@@ -31,7 +31,7 @@ from loguru import logger
 sys.path.insert(0, str(Path(__file__).parent))
 load_dotenv(Path(__file__).parent.parent / ".env")
 
-from call_bot import REPLY_MODE, TEACH, run_call  # noqa: E402
+from call_bot import RULES_VERSION, run_call  # noqa: E402
 from imessage import AgentChat, EchoChat, Incoming  # noqa: E402
 from pipecat.transports.smallwebrtc.connection import IceServer  # noqa: E402
 from pipecat.transports.smallwebrtc.request_handler import (  # noqa: E402
@@ -48,7 +48,7 @@ DRY_RUN = os.getenv("DRY_RUN") == "1"
 
 AFTER_CALL_QUIET_S = 90     # replies right after a call (e.g. to "Call ended") don't ring
 MARKED_QUIET_S = 45         # ...not even ones starting with 📞 ("📞 Talk soon!")
-TEACH_WAIT_S = 150          # how long the app's "teach" step waits for the agent's reply
+STATE_PATH = Path(os.getenv("STATE_PATH", str(Path(__file__).parent.parent / ".state.json")))  # which rules version each agent has
 RECENT_CHAT_S = 180         # if you texted it in the last 3 min, its message is a reply, not a call
 CALL_MARK = "📞"            # a message starting with this always rings
 
@@ -64,6 +64,7 @@ class Bridge:
         self.call_tasks: set[asyncio.Task] = set()
         self.quiet_until = 0.0  # no rings before this (monotonic), e.g. while teaching
         self.call_inbox: asyncio.Queue | None = None  # the active call's messages
+        self.state = self.load_state()
 
     # ---- hub connection ----
 
@@ -87,7 +88,7 @@ class Bridge:
                     self.ws = ws
                     delay = 1.0
                     logger.info(f"connected to {HUB_URL} as the bridge for {AGENT_NAME}{' (DRY RUN: echo agent)' if DRY_RUN else ''}")
-                    await self.send({"type": "hello", "agents": [{"id": AGENT_ID, "name": AGENT_NAME, "connected": True}]})
+                    await self.send_hello()
                     async for raw in ws:
                         try:
                             await self.on_message(json.loads(raw))
@@ -141,7 +142,8 @@ class Bridge:
     async def _run(self, call_id: str, connection, mode: str, pending: list[Incoming]) -> None:
         try:
             await run_call(connection, self.chat, agent_name=AGENT_NAME, mode=mode, pending=pending,
-                           inbox=self.call_inbox)
+                           inbox=self.call_inbox, send_rules=not self.rules_sent(),
+                           on_rules_sent=self.mark_rules_sent)
         except Exception as e:
             logger.exception(f"call {call_id} failed: {e}")
         finally:
@@ -151,34 +153,37 @@ class Bridge:
             await self.send({"type": "call_ended", "call_id": call_id})
             logger.info(f"call {call_id} ended")
 
-    # ---- teaching the agent the call protocol (onboarding) ----
+    # ---- the call rules: taught in the first call's opening message ----
 
-    def reader(self):
-        """A second, independent view of the chat (the watcher keeps its own)."""
-        return self.chat if DRY_RUN else AgentChat(AGENT_HANDLE)
+    def load_state(self) -> dict:
+        try:
+            return json.loads(STATE_PATH.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def save_state(self) -> None:
+        STATE_PATH.write_text(json.dumps(self.state, indent=2))
+
+    def rules_sent(self) -> bool:
+        return self.state.get("rules_version", {}).get(AGENT_ID) == RULES_VERSION
+
+    def mark_rules_sent(self) -> None:
+        self.state.setdefault("rules_version", {})[AGENT_ID] = RULES_VERSION
+        self.save_state()
+        asyncio.get_running_loop().create_task(self.send_hello())
+
+    async def send_hello(self) -> None:
+        await self.send({"type": "hello", "agents": [
+            {"id": AGENT_ID, "name": AGENT_NAME, "connected": True, "rules_sent": self.rules_sent()}]})
 
     async def teach(self, request_id: str) -> None:
-        self.quiet_until = time.monotonic() + TEACH_WAIT_S + 30
-        replies = self.reader().replies().__aiter__()
-        first = asyncio.ensure_future(replies.__anext__())
-        await asyncio.sleep(0.8)  # let the reader mark "now" before we send
-        try:
-            await self.chat.send_text(TEACH[REPLY_MODE])
-            logger.info(f"sent {AGENT_NAME} the call rules; waiting for its reply")
-            deadline = time.monotonic() + TEACH_WAIT_S
-            msg = await asyncio.wait_for(first, TEACH_WAIT_S)
-            while msg.reaction:  # a 👀 tapback isn't the answer; wait for the real reply
-                msg = await asyncio.wait_for(replies.__anext__(), max(1.0, deadline - time.monotonic()))
-        except asyncio.TimeoutError:
-            await self.send({"type": "taught", "request_id": request_id, "error": f"{AGENT_NAME} hasn't replied yet. It got the rules; its answer will show up in Messages."})
-            return
-        except Exception as e:
-            first.cancel()
-            await self.send({"type": "taught", "request_id": request_id, "error": f"Couldn't message {AGENT_NAME}: {e}"})
-            return
-        text = msg.text or (await transcribe(msg.audio_path) if msg.audio_path else "") or "(voice note)"
-        logger.info(f"{AGENT_NAME} confirmed the call rules: {text!r}")
-        await self.send({"type": "taught", "request_id": request_id, "text": text[:400], "voice": bool(msg.audio_path)})
+        """'Resend call rules' in the app: forget that the agent has them, so
+        the next call's opening message carries them again."""
+        self.state.setdefault("rules_version", {}).pop(AGENT_ID, None)
+        self.save_state()
+        await self.send_hello()
+        await self.send({"type": "taught", "request_id": request_id,
+                         "text": f"{AGENT_NAME} will get the call rules at the start of your next call."})
 
     # ---- the agent calling you ----
 

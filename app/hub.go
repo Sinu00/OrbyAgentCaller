@@ -26,6 +26,7 @@ type agentInfo struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Connected bool   `json:"connected"`
+	RulesSent bool   `json:"rules_sent"` // the agent has learned the call rules
 }
 
 type bridgeMsg struct {

@@ -72,47 +72,52 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 OUT_RATE = 24000
 AGENT_NAME = os.getenv("AGENT_NAME", "Instinct")
 AGENT_HANDLE = os.getenv("AGENT_HANDLE", "")
+INPUT_MODE = os.getenv("INPUT_MODE", "voice")  # voice: send your recorded speech; text: send a transcript
 REPLY_MODE = os.getenv("REPLY_MODE", "voice")  # voice: ask for voice notes; text: speak its text with our TTS
 TURN_PAUSE_S = float(os.getenv("TURN_PAUSE_S", "1.6"))  # silence after you stop before your words are sent
 
-# The call protocol. TEACH is sent once (the app's "Teach Instinct" step) so the
-# agent remembers the rules; each call then starts and ends with a keyword plus
-# a one-line reminder in case it forgot.
+# The call protocol. The agent learns the rules from the opening message of its
+# first call (and again whenever RULES_VERSION changes); every other call just
+# starts and ends with a keyword plus a one-line reminder.
 CALL_STARTED = "📞 CALL STARTED"
 CALL_ENDED = "📞 CALL ENDED"
+CALL_END = CALL_ENDED
+RULES_VERSION = 2  # bump when the rules below change, so agents get them again
 
-TEACH = {
-    "voice": (
-        "Hi! I built a call app so we can talk out loud. Please remember how it works:\n\n"
-        f"1. When I send \"{CALL_STARTED}\", we're on a live voice call. I'll talk to you in voice notes, "
-        "in English or Malayalam, recorded straight from the call.\n"
-        "2. During a call, reply only with short voice notes (1-3 sentences), conversational, no lists or links, "
-        "in the language I'm speaking.\n"
+
+def rules() -> str:
+    you = ("I'll talk to you in voice notes, in English or Malayalam, recorded straight from the call."
+           if INPUT_MODE == "voice" else
+           "My messages are my speech, transcribed automatically, so expect small mistakes.")
+    reply = ("reply only with short voice notes (1-3 sentences), conversational, in the language I'm speaking, "
+             "no lists or links." if REPLY_MODE == "voice" else
+             "your replies are read aloud to me, so keep them short (1-3 sentences) and conversational, "
+             "no lists or links.")
+    return (
+        f"1. When I send \"{CALL_STARTED}\", we're on a live voice call. {you}\n"
+        f"2. During a call, {reply}\n"
         "3. If you couldn't hear or understand something, ask me to repeat it, like you would on a phone call.\n"
         f"4. The call lasts until I send \"{CALL_ENDED}\". After that, go back to texting normally.\n"
-        "5. If you want to call me (a reminder, something urgent, or something easier to say than type), "
-        "start your message with 📞 and my phone will ring.\n\n"
-        "Reply with a short voice note to confirm you've got it."
-    ),
-    "text": (
-        "Hi! I built a call app so we can talk out loud. Please remember how it works:\n\n"
-        f"1. When I send \"{CALL_STARTED}\", we're on a live voice call. My messages are my speech, "
-        "transcribed automatically, so expect small mistakes.\n"
-        "2. During a call, your replies are read aloud to me: keep them short (1-3 sentences), conversational, "
-        "no lists or links.\n"
-        "3. If something I said doesn't make sense or looks mis-transcribed, ask me to repeat it.\n"
-        f"4. The call lasts until I send \"{CALL_ENDED}\". After that, go back to texting normally.\n"
-        "5. If you want to call me, start your message with 📞 and my phone will ring.\n\n"
-        "Reply in one short sentence to confirm you've got it."
-    ),
-}
-REMINDER = {
-    "voice": "(I'll talk in voice notes; reply with short voice notes; ask me to repeat if unclear)",
-    "text": "(short spoken-style replies; ask me to repeat if unclear)",
-}
-CALL_START = {m: f"{CALL_STARTED} {REMINDER[m]} Say hi to pick up." for m in REMINDER}
-ANSWERED = {m: f"{CALL_STARTED} I answered your call. {REMINDER[m]}" for m in REMINDER}
-CALL_END = CALL_ENDED
+        "5. If you ever want to call me (a reminder, something urgent, or something easier to say than type), "
+        "start your message with 📞 and my phone will ring."
+    )
+
+
+def opening(incoming: bool, with_rules: bool) -> str:
+    """The message that starts a call."""
+    note = "voice note" if REPLY_MODE == "voice" else "sentence"
+    reminder = ("(I'll talk in voice notes; reply with short voice notes; ask me to repeat if unclear)"
+                if REPLY_MODE == "voice" else "(short spoken-style replies; ask me to repeat if unclear)")
+    if not with_rules:
+        return (f"{CALL_STARTED} I answered your call. {reminder}" if incoming
+                else f"{CALL_STARTED} {reminder} Say hi to pick up.")
+    head = f"{CALL_STARTED} I answered your call." if incoming else CALL_STARTED
+    pick_up = (f"Now carry on with what you were calling me about, in a short {note}. "
+               "Don't confirm or repeat these rules and don't say \"got it\"." if incoming else
+               f"Now pick up: greet me with a short {note}, the way you'd answer a phone call. "
+               "Don't confirm or repeat these rules and don't say \"got it\". Just say hi.")
+    return (f"{head}\n\nThis is the first call from my call app, so here's how our calls work "
+            f"(remember it for every future call):\n\n{rules()}\n\n{pick_up}")
 
 
 # ---- tones -----------------------------------------------------------------------
@@ -217,7 +222,6 @@ class DeepgramSegmentedSTT(SegmentedSTTService):
 
 # ---- your voice as audio messages (no transcription) -----------------------------------
 
-INPUT_MODE = os.getenv("INPUT_MODE", "voice")  # voice: send your recorded speech; text: send a transcript
 # Messages can only attach files from folders it may read, and ~/Pictures is one.
 VOICE_DIR = Path(os.getenv("VOICE_DIR", str(Path.home() / "Pictures" / "AgentCall")))
 
@@ -277,10 +281,13 @@ class AgentCallBridge(FrameProcessor):
     agent, and the agent's replies into audio on the call."""
 
     def __init__(self, chat: AgentChat | EchoChat, *, agent_name: str = AGENT_NAME, mode: str = "outgoing",
-                 pending: list[Incoming] | None = None, inbox: asyncio.Queue | None = None, **kwargs) -> None:
+                 pending: list[Incoming] | None = None, inbox: asyncio.Queue | None = None,
+                 send_rules: bool = False, on_rules_sent=None, **kwargs) -> None:
         super().__init__(**kwargs)
         self.chat = chat
         self.inbox = inbox  # the bridge daemon's single chat reader feeds this; None = read the chat ourselves
+        self.send_rules = send_rules  # first call (or new rules): the opening message teaches the protocol
+        self.on_rules_sent = on_rules_sent
         self.agent_name = agent_name
         self.mode = mode                    # outgoing: you called; incoming: the agent called you
         self.pending = list(pending or [])  # what the agent sent that made the phone ring
@@ -311,7 +318,7 @@ class AgentCallBridge(FrameProcessor):
         if self.mode == "incoming":
             # The agent rang us: play what it said right away, then tell it we're on.
             self._picked_up = True
-            await self.chat.send_text(ANSWERED[REPLY_MODE])
+            await self._send_opening(incoming=True)
             logger.info(f"answered {self.agent_name}'s call; playing {len(self.pending)} waiting message(s)")
             for msg in self.pending:
                 await self._on_reply(msg, immediate=True)
@@ -321,8 +328,15 @@ class AgentCallBridge(FrameProcessor):
             return
         await self._set_state("ringing")
         self._start_ambient(RINGBACK, every=6.0, limit_s=90)
-        await self.chat.send_text(CALL_START[REPLY_MODE])
+        await self._send_opening(incoming=False)
         logger.info(f"call started; asked {self.agent_name} to pick up")
+
+    async def _send_opening(self, incoming: bool) -> None:
+        await self.chat.send_text(opening(incoming, self.send_rules))
+        if self.send_rules:
+            logger.info(f"taught {self.agent_name} the call rules (v{RULES_VERSION}) in the opening message")
+            if self.on_rules_sent:
+                self.on_rules_sent()
 
     async def end_call(self) -> None:
         if not self._started:
@@ -541,7 +555,7 @@ class AgentCallBridge(FrameProcessor):
 
 async def run_call(connection, chat, *, agent_name: str = AGENT_NAME, mode: str = "outgoing",
                    pending: list[Incoming] | None = None, inbox: asyncio.Queue | None = None,
-                   handle_sigint: bool = False) -> None:
+                   send_rules: bool = False, on_rules_sent=None, handle_sigint: bool = False) -> None:
     """Runs one call on an already-negotiated SmallWebRTC connection until the
     caller hangs up."""
     transport = SmallWebRTCTransport(
@@ -560,7 +574,8 @@ async def run_call(connection, chat, *, agent_name: str = AGENT_NAME, mode: str 
         aiohttp_session=http,
         settings=DeepgramHttpTTSService.Settings(voice=os.getenv("TTS_VOICE", "aura-2-helena-en")),
     )
-    bridge = AgentCallBridge(chat, agent_name=agent_name, mode=mode, pending=pending, inbox=inbox)
+    bridge = AgentCallBridge(chat, agent_name=agent_name, mode=mode, pending=pending, inbox=inbox,
+                             send_rules=send_rules, on_rules_sent=on_rules_sent)
 
     pipeline = Pipeline([
         transport.input(),

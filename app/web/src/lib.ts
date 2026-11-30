@@ -1,6 +1,6 @@
 // API client, WebRTC call session, push and ring helpers.
 
-export type Agent = { id: string; name: string; connected: boolean }
+export type Agent = { id: string; name: string; connected: boolean; rules_sent?: boolean }
 export type Ringing = { id: string; agent: string; preview: string; at: string }
 export type CallRow = {
   id: string
