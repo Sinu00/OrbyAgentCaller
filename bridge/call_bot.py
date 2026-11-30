@@ -15,8 +15,12 @@ Run (dev, prebuilt test page at http://localhost:7860/client):
 from __future__ import annotations
 
 import asyncio
+import io
 import math
 import re
+import secrets
+import wave
+from dataclasses import dataclass
 import os
 import struct
 import subprocess
@@ -50,7 +54,7 @@ from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.runner.types import RunnerArguments, SmallWebRTCRunnerArguments
-from pipecat.frames.frames import ErrorFrame
+from pipecat.frames.frames import DataFrame, ErrorFrame
 from pipecat.services.settings import STTSettings
 from pipecat.services.stt_service import SegmentedSTTService
 from pipecat.transcriptions.language import Language
@@ -69,7 +73,7 @@ OUT_RATE = 24000
 AGENT_NAME = os.getenv("AGENT_NAME", "Instinct")
 AGENT_HANDLE = os.getenv("AGENT_HANDLE", "")
 REPLY_MODE = os.getenv("REPLY_MODE", "voice")  # voice: ask for voice notes; text: speak its text with our TTS
-TURN_PAUSE_S = float(os.getenv("TURN_PAUSE_S", "1.8"))  # silence after you stop before your words are sent
+TURN_PAUSE_S = float(os.getenv("TURN_PAUSE_S", "1.6"))  # silence after you stop before your words are sent
 
 # The call protocol. TEACH is sent once (the app's "Teach Instinct" step) so the
 # agent remembers the rules; each call then starts and ends with a keyword plus
@@ -80,11 +84,11 @@ CALL_ENDED = "📞 CALL ENDED"
 TEACH = {
     "voice": (
         "Hi! I built a call app so we can talk out loud. Please remember how it works:\n\n"
-        f"1. When I send \"{CALL_STARTED}\", we're on a live voice call. My messages are my speech, "
-        "transcribed automatically, so expect small mistakes.\n"
-        "2. During a call, reply only with short voice notes (1-3 sentences), conversational, no lists or links.\n"
-        "3. If something I said doesn't make sense or looks mis-transcribed, ask me to repeat it, "
-        "like you would on a phone call.\n"
+        f"1. When I send \"{CALL_STARTED}\", we're on a live voice call. I'll talk to you in voice notes, "
+        "in English or Malayalam, recorded straight from the call.\n"
+        "2. During a call, reply only with short voice notes (1-3 sentences), conversational, no lists or links, "
+        "in the language I'm speaking.\n"
+        "3. If you couldn't hear or understand something, ask me to repeat it, like you would on a phone call.\n"
         f"4. The call lasts until I send \"{CALL_ENDED}\". After that, go back to texting normally.\n"
         "5. If you want to call me (a reminder, something urgent, or something easier to say than type), "
         "start your message with 📞 and my phone will ring.\n\n"
@@ -103,7 +107,7 @@ TEACH = {
     ),
 }
 REMINDER = {
-    "voice": "(voice notes only, short; ask me to repeat if unclear)",
+    "voice": "(I'll talk in voice notes; reply with short voice notes; ask me to repeat if unclear)",
     "text": "(short spoken-style replies; ask me to repeat if unclear)",
 }
 CALL_START = {m: f"{CALL_STARTED} {REMINDER[m]} Say hi to pick up." for m in REMINDER}
@@ -175,28 +179,95 @@ class DeepgramSegmentedSTT(SegmentedSTTService):
     def can_generate_metrics(self) -> bool:
         return False
 
+    async def _post(self, session: aiohttp.ClientSession, audio: bytes) -> str:
+        async with session.post(
+            "https://api.deepgram.com/v1/listen",
+            params=self._params,
+            data=audio,
+            headers={"Authorization": f"Token {self._key}", "Content-Type": "audio/wav"},
+            timeout=aiohttp.ClientTimeout(total=12),
+        ) as r:
+            data = await r.json()
+            if r.status != 200:
+                raise RuntimeError(f"Deepgram {r.status}: {str(data)[:200]}")
+        return data["results"]["channels"][0]["alternatives"][0]["transcript"].strip()
+
     async def run_stt(self, audio: bytes):
         last: Exception | None = None
-        for _ in range(3):
+        for attempt in range(3):
             try:
-                async with self._http.post(
-                    "https://api.deepgram.com/v1/listen",
-                    params=self._params,
-                    data=audio,
-                    headers={"Authorization": f"Token {self._key}", "Content-Type": "audio/wav"},
-                    timeout=aiohttp.ClientTimeout(total=12),
-                ) as r:
-                    data = await r.json()
-                if r.status != 200:
-                    raise RuntimeError(f"Deepgram {r.status}: {str(data)[:200]}")
-                text = data["results"]["channels"][0]["alternatives"][0]["transcript"].strip()
+                if attempt == 0:
+                    text = await self._post(self._http, audio)  # reuse the warm connection
+                else:
+                    # The pooled connection may have gone stale ("broken pipe"):
+                    # retry on a brand-new one.
+                    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(force_close=True)) as fresh:
+                        text = await self._post(fresh, audio)
                 if text:
                     yield TranscriptionFrame(text, self._user_id, time_now_iso8601())
                 return
             except Exception as e:
                 last = e
-                await asyncio.sleep(0.4)
-        yield ErrorFrame(error=f"transcription failed: {last}")
+                logger.warning(f"transcription attempt {attempt + 1} failed: {e}")
+                await asyncio.sleep(0.3)
+        logger.error(f"transcription failed: {last}")
+        # Say so on the call instead of losing the words silently.
+        yield TTSSpeakFrame("Sorry, I didn't catch that. Could you say it again?")
+
+
+# ---- your voice as audio messages (no transcription) -----------------------------------
+
+INPUT_MODE = os.getenv("INPUT_MODE", "voice")  # voice: send your recorded speech; text: send a transcript
+# Messages can only attach files from folders it may read, and ~/Pictures is one.
+VOICE_DIR = Path(os.getenv("VOICE_DIR", str(Path.home() / "Pictures" / "AgentCall")))
+
+
+@dataclass
+class VoiceSegmentFrame(DataFrame):
+    """One stretch of your speech (VAD start to stop), as a WAV file's bytes."""
+
+    wav: bytes = b""
+
+
+class VoiceSegmenter(SegmentedSTTService):
+    """Uses the segmented-STT machinery (VAD-bounded segments with pre-roll and
+    a little trailing silence) but passes the audio on instead of text."""
+
+    def __init__(self, **kwargs) -> None:
+        kwargs.setdefault("settings", STTSettings(model="passthrough", language=None))
+        kwargs.setdefault("ttfs_p99_latency", 0.2)
+        super().__init__(**kwargs)
+
+    def can_generate_metrics(self) -> bool:
+        return False
+
+    async def run_stt(self, audio: bytes):
+        yield VoiceSegmentFrame(wav=audio)
+
+
+def build_voice_note(segments: list[bytes]) -> tuple[Path, float]:
+    """Joins WAV segments (with a short gap) into one AAC .m4a in VOICE_DIR."""
+    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    pcm, rate = bytearray(), 16000
+    for i, seg in enumerate(segments):
+        with wave.open(io.BytesIO(seg)) as w:
+            rate = w.getframerate()
+            if i:
+                pcm += b"\x00\x00" * int(rate * 0.25)
+            pcm += w.readframes(w.getnframes())
+    secs = len(pcm) / 2 / rate
+    out = VOICE_DIR / f"call-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.m4a"
+    r = subprocess.run(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "-",
+         "-c:a", "aac", "-b:a", "48k", str(out)],
+        input=bytes(pcm), capture_output=True,
+    )
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.decode(errors="replace")[:300])
+    # keep the folder small: Messages has its own copy once sent
+    for old in sorted(VOICE_DIR.glob("call-*.m4a"))[:-30]:
+        old.unlink(missing_ok=True)
+    return out, secs
 
 
 # ---- the bridge ------------------------------------------------------------------
@@ -215,6 +286,7 @@ class AgentCallBridge(FrameProcessor):
         self.pending = list(pending or [])  # what the agent sent that made the phone ring
         self._listening_task: asyncio.Task | None = None
         self._buffer: list[str] = []
+        self._voice: list[bytes] = []  # recorded speech segments waiting to be sent
         self._flush_task: asyncio.Task | None = None
         self._listen_task: asyncio.Task | None = None
         self._ambient_task: asyncio.Task | None = None  # ringback or thinking ticks
@@ -280,6 +352,14 @@ class AgentCallBridge(FrameProcessor):
             self._bot_speaking = False
             if self.state == "speaking" and time.monotonic() >= self._playing_until - 0.6:
                 await self._set_state("listening")
+        elif isinstance(frame, VoiceSegmentFrame):
+            if self._is_echo() or self._segment_echo:
+                logger.debug(f"ignored {self.agent_name}'s own voice")
+            elif len(frame.wav) > 16000 * 2 * 0.35:  # skip blips shorter than ~0.35 s
+                self._voice.append(frame.wav)
+                if not self._user_speaking:
+                    self._schedule_flush()
+            return
         elif isinstance(frame, TranscriptionFrame):
             if self._is_echo() or self._segment_echo:
                 logger.debug(f"ignored while {self.agent_name} speaks: {frame.text}")
@@ -318,18 +398,30 @@ class AgentCallBridge(FrameProcessor):
 
     async def _flush_after_pause(self, delay: float) -> None:
         await asyncio.sleep(delay)
-        if not self._buffer:
+        if self._voice:
+            segments, self._voice = self._voice, []
+            try:
+                path, secs = await asyncio.to_thread(build_voice_note, segments)
+                await self.chat.send_file(path)
+            except Exception as e:
+                logger.error(f"voice note send failed: {e}")
+                await self._say(f"Sorry, I couldn't reach {self.agent_name}.")
+                return
+            logger.info(f"-> {self.agent_name}: voice note ({secs:.1f}s) {path.name}")
+            await self._app_message({"type": "you", "text": f"🎙 Voice message · {int(secs) // 60}:{int(secs) % 60:02d}"})
+        elif self._buffer:
+            text = " ".join(self._buffer)
+            self._buffer.clear()
+            try:
+                await self.chat.send_text(text)
+            except Exception as e:
+                logger.error(f"send failed: {e}")
+                await self._say(f"Sorry, I couldn't reach {self.agent_name}.")
+                return
+            logger.info(f"-> {self.agent_name}: {text}")
+            await self._app_message({"type": "you", "text": text})
+        else:
             return
-        text = " ".join(self._buffer)
-        self._buffer.clear()
-        try:
-            await self.chat.send_text(text)
-        except Exception as e:
-            logger.error(f"send failed: {e}")
-            await self._say(f"Sorry, I couldn't reach {self.agent_name}.")
-            return
-        logger.info(f"-> {self.agent_name}: {text}")
-        await self._app_message({"type": "you", "text": text})
         if self._picked_up:
             await self._set_state("thinking")
             self._start_ambient(THINKING_TICK, every=3.0, limit_s=120)
@@ -359,6 +451,10 @@ class AgentCallBridge(FrameProcessor):
                 await asyncio.sleep(1)
 
     async def _on_reply(self, msg: Incoming, immediate: bool = False) -> None:
+        if msg.reaction:
+            logger.info(f"{self.agent_name} reacted: {msg.reaction}")
+            await self._app_message({"type": "heard", "text": msg.reaction})
+            return
         await self._stop_ambient()
         if not self._picked_up:
             self._picked_up = True
@@ -455,7 +551,10 @@ async def run_call(connection, chat, *, agent_name: str = AGENT_NAME, mode: str 
     # Speech in both directions goes over short HTTPS requests, not long-lived
     # sockets: a socket that drops mid-call loses or replays audio.
     http = aiohttp.ClientSession()
-    stt = DeepgramSegmentedSTT(api_key=os.environ["DEEPGRAM_API_KEY"], session=http, keyterms=[agent_name])
+    if INPUT_MODE == "voice":
+        stt = VoiceSegmenter()  # your own voice goes to the agent, in any language
+    else:
+        stt = DeepgramSegmentedSTT(api_key=os.environ["DEEPGRAM_API_KEY"], session=http, keyterms=[agent_name])
     tts = DeepgramHttpTTSService(
         api_key=os.environ["DEEPGRAM_API_KEY"],
         aiohttp_session=http,

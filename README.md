@@ -7,7 +7,7 @@
      live audio          call setup, notifications           speech ⇄ text          the agent's own chat
 ```
 
-The agents have no calling API, so the chat is the pipe. Your speech is transcribed and sent to the agent as an iMessage from your own Mac, and its reply (a voice note in its own voice, or text read aloud) plays on the call. It's turn-based, like a walkie-talkie: the agent takes 10 to 20 seconds to think, and the call shows that while you wait.
+The agents have no calling API, so the chat is the pipe. What you say is recorded and sent to the agent as a voice message from your own Mac (in any language: English, Malayalam, a mix), and its reply (a voice note in its own voice, or text read aloud) plays on the call. It's turn-based, like a walkie-talkie: the agent takes 10 to 20 seconds to think, and the call shows that while you wait.
 
 ## What it does
 
@@ -20,12 +20,13 @@ The agents have no calling API, so the chat is the pipe. Your speech is transcri
 | Part | What | Where |
 |---|---|---|
 | `app/` | Go server + SQLite + React (Vite) web app, installable to the iPhone home screen. Access-code sign-in, WebRTC call setup relayed to the bridge, Web Push for incoming calls, call history. | Deployed to [CraftIt](https://craftit.here) from GitHub Actions on every push to `main`. |
-| `bridge/` | Python + [Pipecat](https://github.com/pipecat-ai/pipecat). Answers the phone's WebRTC call, turns finished sentences into text with Deepgram, sends them to the agent over iMessage, and plays the agent's voice notes (or reads its text with Deepgram TTS) back into the call. Watches the chat to ring your phone when the agent reaches out. | Runs on your Mac (it needs Messages). |
+| `bridge/` | Python + [Pipecat](https://github.com/pipecat-ai/pipecat). Answers the phone's WebRTC call, records each turn of your speech and sends it to the agent as an iMessage voice message, and plays the agent's voice notes (or reads its text with Deepgram TTS) back into the call. Watches the chat to ring your phone when the agent reaches out. | Runs on your Mac (it needs Messages). |
 
 Notable details:
 
 - **iMessage as a transport.** `bridge/imessage.py` sends with AppleScript and reads replies from `~/Library/Messages/chat.db` (read-only, one conversation only), including voice-note attachments and the `attributedBody` text newer macOS stores.
-- **Turn-taking for a slow agent.** Silero VAD finds the end of what you said, each sentence is transcribed with one HTTPS request (no long-lived socket to drop and replay audio), and your turn is sent after a 1.8 s pause. A ringback tone plays until the agent's first reply ("picks up") and soft ticks play while it thinks.
+- **Your voice, not a transcript.** Silero VAD finds where you start and stop; each turn becomes an AAC voice message (sent via `~/Pictures/AgentCall`, a folder Messages may attach from). The agent hears your tone and your language. Its 👀 tapback shows as "heard you" on the call. (`INPUT_MODE=text` switches back to Deepgram transcription.)
+- **Turn-taking for a slow agent.** Your turn is sent after a short pause. A ringback tone plays until the agent's first reply ("picks up") and soft ticks play while it thinks.
 - **Echo protection.** Speech that starts while the agent's voice is playing is ignored, so the agent never hears itself.
 
 ## Run it

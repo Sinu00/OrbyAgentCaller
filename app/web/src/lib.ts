@@ -50,6 +50,7 @@ type Handlers = {
   onPhase: (p: CallPhase) => void
   onLine: (l: Line) => void
   onError: (msg: string) => void
+  onHeard?: (reaction: string) => void
 }
 
 const waitForIce = (pc: RTCPeerConnection, ms: number) =>
@@ -111,6 +112,7 @@ export class CallSession {
         if (ac.type === 'state') this.h.onPhase(ac.state as CallPhase)
         else if (ac.type === 'you') this.h.onLine({ who: 'you', text: ac.text })
         else if (ac.type === 'agent' && ac.text) this.h.onLine({ who: 'agent', text: ac.text })
+        else if (ac.type === 'heard') this.h.onHeard?.(ac.text)
       } catch {
         /* not ours */
       }

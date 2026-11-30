@@ -165,7 +165,10 @@ class Bridge:
         try:
             await self.chat.send_text(TEACH[REPLY_MODE])
             logger.info(f"sent {AGENT_NAME} the call rules; waiting for its reply")
+            deadline = time.monotonic() + TEACH_WAIT_S
             msg = await asyncio.wait_for(first, TEACH_WAIT_S)
+            while msg.reaction:  # a 👀 tapback isn't the answer; wait for the real reply
+                msg = await asyncio.wait_for(replies.__anext__(), max(1.0, deadline - time.monotonic()))
         except asyncio.TimeoutError:
             await self.send({"type": "taught", "request_id": request_id, "error": f"{AGENT_NAME} hasn't replied yet. It got the rules; its answer will show up in Messages."})
             return
@@ -185,7 +188,7 @@ class Bridge:
         while True:
             try:
                 async for msg in self.chat.replies():
-                    kind = "voice note" if msg.audio_path else "text" if msg.text else "other"
+                    kind = "reaction" if msg.reaction else "voice note" if msg.audio_path else "text" if msg.text else "other"
                     logger.info(f"{AGENT_NAME} sent a {kind} (#{msg.rowid}){' during the call' if self.call_inbox else ''}")
                     try:
                         if self.call_inbox is not None:
@@ -199,8 +202,8 @@ class Bridge:
                 await asyncio.sleep(1)
 
     async def maybe_ring(self, msg: Incoming) -> None:
-        if self.active_call:
-            return  # the call itself plays it
+        if self.active_call or msg.reaction:
+            return  # the call itself plays it; reactions never ring
         if time.monotonic() < self.quiet_until:
             return
         marked = bool(msg.text and msg.text.lstrip().startswith(CALL_MARK))

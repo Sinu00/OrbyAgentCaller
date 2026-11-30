@@ -53,6 +53,7 @@ class Incoming:
     text: str | None          # message text, if any
     audio_path: Path | None   # voice note / audio attachment, if any
     other_files: list[Path]   # images and other attachments
+    reaction: str | None = None  # a tapback ("Reacted 👀 to an audio message"), not a real message
 
 
 class PermissionError_(RuntimeError):
@@ -145,14 +146,18 @@ class AgentChat:
                 self._last_rowid = mx
                 return []
             rows = db.execute(
-                """SELECT m.ROWID, m.text, m.attributedBody
+                """SELECT m.ROWID, m.text, m.attributedBody, m.associated_message_type
                    FROM message m JOIN handle h ON h.ROWID = m.handle_id
                    WHERE h.id = ? AND m.is_from_me = 0 AND m.ROWID > ?
                    ORDER BY m.ROWID""",
                 (self.handle, self._last_rowid),
             ).fetchall()
             out: list[Incoming] = []
-            for rowid, text, body in rows:
+            for rowid, text, body, assoc in rows:
+                if assoc:  # tapback reaction: report it, but it's not a message to play
+                    out.append(Incoming(rowid, None, None, [], reaction=text or _decode_attributed_body(body) or "reacted"))
+                    self._last_rowid = rowid
+                    continue
                 files = db.execute(
                     """SELECT a.filename, COALESCE(a.mime_type, ''), a.transfer_state
                        FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
@@ -220,7 +225,7 @@ class EchoChat:
         asyncio.get_running_loop().create_task(later())
 
     async def send_file(self, path: Path) -> None:
-        pass
+        await self.send_text(f"voice note {path.name}")
 
     def check_access(self) -> int:
         return 0

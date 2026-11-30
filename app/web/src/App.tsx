@@ -514,6 +514,7 @@ function Call({ agent, name, incomingId, onDone }: { agent: string; name: string
   const [line, setLine] = useState<Line | null>(null)
   const [muted, setMuted] = useState(false)
   const [captions, setCaptions] = useState(true)
+  const [heard, setHeard] = useState(false)
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(Date.now())
   const session = useRef<CallSession | null>(null)
@@ -525,11 +526,13 @@ function Call({ agent, name, incomingId, onDone }: { agent: string; name: string
     const s = new CallSession({
       onPhase: (p) => {
         setPhase(p)
+        if (p !== 'thinking') setHeard(false)
         if (p === 'listening' || p === 'speaking' || p === 'thinking') setStartedAt((t) => t ?? Date.now())
         if (p === 'ended') window.setTimeout(() => doneRef.current(errMsg), 1100)
       },
       onLine: setLine,
       onError: (m) => (errMsg = m),
+      onHeard: () => setHeard(true),
     })
     session.current = s
     s.start(agent, incomingId).catch((e) => {
@@ -569,7 +572,8 @@ function Call({ agent, name, incomingId, onDone }: { agent: string; name: string
               {phase === 'thinking' ? (
                 <>
                   <small>{name}</small>
-                  thinking<span className="thinking-dots"><i /><i /><i /></span>
+                  {heard ? 'heard you 👀 thinking' : 'thinking'}
+                  <span className="thinking-dots"><i /><i /><i /></span>
                 </>
               ) : line ? (
                 <>
