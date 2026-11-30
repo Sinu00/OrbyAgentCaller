@@ -1,0 +1,58 @@
+# Builds the web app (app/) into one Linux binary and uploads it to CraftIt.
+# Runs on every push to main that touches app/. The Mac bridge (bridge/) runs
+# on your own Mac and isn't deployed.
+#
+# Repo setup (once):
+#   gh secret set CRAFTIT_TOKEN --body "<deploy token>"
+#   gh variable set CRAFTIT_URL --body "https://craftit.here"
+#   gh variable set CRAFTIT_PROJECT --body "agent-call"
+#   gh variable set CRAFTIT_ARCH --body "arm64"
+name: Deploy to CraftIt
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+
+      - name: Build frontend
+        working-directory: app/web
+        run: npm ci && npm run build
+
+      - name: Build binary
+        run: go build -trimpath -ldflags="-s -w" -o app .
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ vars.CRAFTIT_ARCH || 'amd64' }}
+
+      - name: Deploy
+        run: ./scripts/deploy.sh app
+        env:
+          CRAFTIT_URL: ${{ vars.CRAFTIT_URL }}
+          CRAFTIT_PROJECT: ${{ vars.CRAFTIT_PROJECT }}
+          CRAFTIT_TOKEN: ${{ secrets.CRAFTIT_TOKEN }}
