@@ -69,7 +69,7 @@ OUT_RATE = 24000
 AGENT_NAME = os.getenv("AGENT_NAME", "Instinct")
 AGENT_HANDLE = os.getenv("AGENT_HANDLE", "")
 REPLY_MODE = os.getenv("REPLY_MODE", "voice")  # voice: ask for voice notes; text: speak its text with our TTS
-TURN_PAUSE_S = float(os.getenv("TURN_PAUSE_S", "1.3"))  # silence after you stop before your words are sent
+TURN_PAUSE_S = float(os.getenv("TURN_PAUSE_S", "1.8"))  # silence after you stop before your words are sent
 
 # The call protocol. TEACH is sent once (the app's "Teach Instinct" step) so the
 # agent remembers the rules; each call then starts and ends with a keyword plus
@@ -206,9 +206,10 @@ class AgentCallBridge(FrameProcessor):
     agent, and the agent's replies into audio on the call."""
 
     def __init__(self, chat: AgentChat | EchoChat, *, agent_name: str = AGENT_NAME, mode: str = "outgoing",
-                 pending: list[Incoming] | None = None, **kwargs) -> None:
+                 pending: list[Incoming] | None = None, inbox: asyncio.Queue | None = None, **kwargs) -> None:
         super().__init__(**kwargs)
         self.chat = chat
+        self.inbox = inbox  # the bridge daemon's single chat reader feeds this; None = read the chat ourselves
         self.agent_name = agent_name
         self.mode = mode                    # outgoing: you called; incoming: the agent called you
         self.pending = list(pending or [])  # what the agent sent that made the phone ring
@@ -335,10 +336,18 @@ class AgentCallBridge(FrameProcessor):
 
     # ---- agent side: iMessage -> audio ----
 
+    async def _messages(self):
+        if self.inbox is not None:
+            while True:
+                yield await self.inbox.get()
+        else:
+            async for msg in self.chat.replies():
+                yield msg
+
     async def _listen(self) -> None:
         while True:  # never stop listening for the agent while the call is on
             try:
-                async for msg in self.chat.replies():
+                async for msg in self._messages():
                     try:
                         await self._on_reply(msg)
                     except Exception as e:
@@ -435,7 +444,8 @@ class AgentCallBridge(FrameProcessor):
 # ---- running one call --------------------------------------------------------------
 
 async def run_call(connection, chat, *, agent_name: str = AGENT_NAME, mode: str = "outgoing",
-                   pending: list[Incoming] | None = None, handle_sigint: bool = False) -> None:
+                   pending: list[Incoming] | None = None, inbox: asyncio.Queue | None = None,
+                   handle_sigint: bool = False) -> None:
     """Runs one call on an already-negotiated SmallWebRTC connection until the
     caller hangs up."""
     transport = SmallWebRTCTransport(
@@ -451,7 +461,7 @@ async def run_call(connection, chat, *, agent_name: str = AGENT_NAME, mode: str 
         aiohttp_session=http,
         settings=DeepgramHttpTTSService.Settings(voice=os.getenv("TTS_VOICE", "aura-2-helena-en")),
     )
-    bridge = AgentCallBridge(chat, agent_name=agent_name, mode=mode, pending=pending)
+    bridge = AgentCallBridge(chat, agent_name=agent_name, mode=mode, pending=pending, inbox=inbox)
 
     pipeline = Pipeline([
         transport.input(),

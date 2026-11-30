@@ -12,6 +12,8 @@ macOS permissions needed by the app that runs this (Terminal, iTerm, ...):
 from __future__ import annotations
 
 import asyncio
+import os
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -116,7 +118,7 @@ class AgentChat:
 
     def check_access(self) -> int:
         """Returns how many messages exist with this handle (proves access and the handle)."""
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             (n,) = db.execute(
                 "SELECT COUNT(*) FROM message m JOIN handle h ON h.ROWID = m.handle_id WHERE h.id = ?",
                 (self.handle,),
@@ -125,7 +127,7 @@ class AgentChat:
 
     def last_sent_age_s(self) -> float:
         """Seconds since you last sent this agent a message (inf if never)."""
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             (d,) = db.execute(
                 """SELECT MAX(m.date) FROM message m JOIN handle h ON h.ROWID = m.handle_id
                    WHERE h.id = ? AND m.is_from_me = 1""",
@@ -137,7 +139,7 @@ class AgentChat:
         return time.time() - (secs + 978307200)
 
     def _fetch_new(self) -> list[Incoming]:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             if self._last_rowid is None:
                 (mx,) = db.execute("SELECT COALESCE(MAX(ROWID), 0) FROM message").fetchone()
                 self._last_rowid = mx
@@ -192,25 +194,28 @@ class AgentChat:
 
 class EchoChat:
     """Stand-in agent for testing without messaging the real one: replies
-    'You said: ...' two seconds after each message."""
+    'Got it: ...' two seconds after each message. Readers poll it from a worker
+    thread every poll_s, exactly like AgentChat polls chat.db."""
 
-    def __init__(self, handle: str = "echo") -> None:
+    def __init__(self, handle: str = "echo", poll_s: float = 0.3) -> None:
         self.handle = handle
-        self._subs: list[asyncio.Queue[Incoming]] = []
-        self._n = 0
+        self.poll_s = poll_s
+        self._log: list[Incoming] = []
         self._sent_at = 0.0
 
-    async def _publish(self, msg: Incoming) -> None:
-        for q in list(self._subs):
-            await q.put(msg)
+    def _add(self, text: str) -> None:
+        self._log.append(Incoming(len(self._log) + 1, text, None, []))
 
     async def send_text(self, text: str) -> None:
         self._sent_at = time.time()
 
         async def later() -> None:
             await asyncio.sleep(2)
-            self._n += 1
-            await self._publish(Incoming(self._n, f"You said: {text[:200]}", None, []))
+            note = os.getenv("ECHO_VOICE_NOTE")  # reply with this audio file instead of text
+            if note:
+                self._log.append(Incoming(len(self._log) + 1, None, Path(note), []))
+            else:
+                self._add(f"Got it: {' '.join(text.split()[:6])}")
 
         asyncio.get_running_loop().create_task(later())
 
@@ -225,14 +230,13 @@ class EchoChat:
 
     async def inject(self, text: str) -> None:
         """Pretend the agent messaged you on its own (e.g. a reminder)."""
-        self._n += 1
-        await self._publish(Incoming(self._n, text, None, []))
+        self._add(text)
 
     async def replies(self) -> AsyncIterator[Incoming]:
-        q: asyncio.Queue[Incoming] = asyncio.Queue()
-        self._subs.append(q)  # every reader sees every message, like chat.db
-        try:
-            while True:
-                yield await q.get()
-        finally:
-            self._subs.remove(q)
+        seen = len(self._log)
+        while True:
+            batch = await asyncio.to_thread(lambda: self._log[seen:])
+            for msg in batch:
+                seen += 1
+                yield msg
+            await asyncio.sleep(self.poll_s)

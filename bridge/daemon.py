@@ -63,6 +63,7 @@ class Bridge:
         self.pending: dict[str, list[Incoming]] = {}  # incoming_id -> messages that rang
         self.call_tasks: set[asyncio.Task] = set()
         self.quiet_until = 0.0  # no rings before this (monotonic), e.g. while teaching
+        self.call_inbox: asyncio.Queue | None = None  # the active call's messages
 
     # ---- hub connection ----
 
@@ -119,6 +120,7 @@ class Bridge:
         pending = self.pending.pop(incoming_id, []) if incoming_id else []
         mode = "incoming" if incoming_id else "outgoing"
         self.active_call = call_id
+        self.call_inbox = asyncio.Queue()
         logger.info(f"{'answering incoming' if incoming_id else 'outgoing'} call {call_id}")
 
         async def on_connection(connection) -> None:
@@ -138,11 +140,13 @@ class Bridge:
 
     async def _run(self, call_id: str, connection, mode: str, pending: list[Incoming]) -> None:
         try:
-            await run_call(connection, self.chat, agent_name=AGENT_NAME, mode=mode, pending=pending)
+            await run_call(connection, self.chat, agent_name=AGENT_NAME, mode=mode, pending=pending,
+                           inbox=self.call_inbox)
         except Exception as e:
             logger.exception(f"call {call_id} failed: {e}")
         finally:
             self.active_call = None
+            self.call_inbox = None
             self.last_call_end = time.monotonic()
             await self.send({"type": "call_ended", "call_id": call_id})
             logger.info(f"call {call_id} ended")
@@ -176,11 +180,23 @@ class Bridge:
     # ---- the agent calling you ----
 
     async def watch_agent(self) -> None:
-        async for msg in self.chat.replies():
+        """The one reader of the agent's chat. During a call it hands every
+        message to the call; otherwise it decides whether to ring the phone."""
+        while True:
             try:
-                await self.maybe_ring(msg)
+                async for msg in self.chat.replies():
+                    kind = "voice note" if msg.audio_path else "text" if msg.text else "other"
+                    logger.info(f"{AGENT_NAME} sent a {kind} (#{msg.rowid}){' during the call' if self.call_inbox else ''}")
+                    try:
+                        if self.call_inbox is not None:
+                            self.call_inbox.put_nowait(msg)
+                        else:
+                            await self.maybe_ring(msg)
+                    except Exception as e:
+                        logger.exception(f"handling message #{msg.rowid} failed: {e}")
             except Exception as e:
-                logger.exception(f"ring check failed: {e}")
+                logger.exception(f"chat watcher stopped ({e}); restarting")
+                await asyncio.sleep(1)
 
     async def maybe_ring(self, msg: Incoming) -> None:
         if self.active_call:

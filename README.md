@@ -25,7 +25,7 @@ The agents have no calling API, so the chat is the pipe. Your speech is transcri
 Notable details:
 
 - **iMessage as a transport.** `bridge/imessage.py` sends with AppleScript and reads replies from `~/Library/Messages/chat.db` (read-only, one conversation only), including voice-note attachments and the `attributedBody` text newer macOS stores.
-- **Turn-taking for a slow agent.** Silero VAD finds the end of what you said, each sentence is transcribed with one HTTPS request (no long-lived socket to drop and replay audio), and your turn is sent after a short pause. A ringback tone plays until the agent's first reply ("picks up") and soft ticks play while it thinks.
+- **Turn-taking for a slow agent.** Silero VAD finds the end of what you said, each sentence is transcribed with one HTTPS request (no long-lived socket to drop and replay audio), and your turn is sent after a 1.8 s pause. A ringback tone plays until the agent's first reply ("picks up") and soft ticks play while it thinks.
 - **Echo protection.** Speech that starts while the agent's voice is playing is ignored, so the agent never hears itself.
 
 ## Run it
