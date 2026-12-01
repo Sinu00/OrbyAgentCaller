@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Call, Incoming } from './CallScreens'
 import { Home } from './Home'
+import { Landing } from './Landing'
 import { Onboarding } from './Onboarding'
-import { api, registerSW, unlockAudio, type Me } from './lib'
+import { api, isStandalone, registerSW, unlockAudio, type Me } from './lib'
 import { Backdrop } from './ui'
 
 type View =
@@ -23,6 +24,9 @@ export function App() {
   const [me, setMe] = useState<Me | null>(null)
   const [view, setView] = useState<View>({ kind: 'app' })
   const [toast, setToast] = useState('')
+  // Visitors in a browser see the landing page first; /about always shows it.
+  const [started, setStarted] = useState(false)
+  const aboutPage = location.pathname === '/about'
   const viewRef = useRef(view)
   viewRef.current = view
 
@@ -74,6 +78,19 @@ export function App() {
 
   if (!me) return <Backdrop />
 
+  if (aboutPage || (!me.signed_in && !isStandalone() && !started)) {
+    return (
+      <Landing
+        signedIn={!!me.signed_in}
+        onStart={() => {
+          if (aboutPage) history.replaceState(null, '', '/')
+          setStarted(true)
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
+  }
+
   const inCall = view.kind === 'call'
   let screen
   if (!me.signed_in || !me.user?.onboarded || !me.agent || view.kind === 'setup') {
@@ -84,6 +101,7 @@ export function App() {
         refresh={refresh}
         say={say}
         startAt={view.kind === 'setup' ? view.step : undefined}
+        skipWelcome={started}
         onFinish={(callNow) => {
           setView({ kind: 'app' })
           if (callNow) startCall()

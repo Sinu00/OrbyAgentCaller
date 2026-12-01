@@ -21,15 +21,16 @@ function Progress({ step }: { step: Step }) {
   )
 }
 
-export function Onboarding({ me, refresh, onFinish, say, startAt }: {
+export function Onboarding({ me, refresh, onFinish, say, startAt, skipWelcome }: {
   me: Me
   refresh: () => void
   onFinish: (callNow: boolean) => void
   say: (m: string) => void
   startAt?: 'agent' | 'mac'
+  skipWelcome?: boolean // the landing page already said hello
 }) {
   const [step, setStep] = useState<Step>(() => {
-    if (!me.signed_in) return 'welcome'
+    if (!me.signed_in) return skipWelcome ? (isIOS() && !isStandalone() ? 'install' : 'signin') : 'welcome'
     if (startAt) return startAt
     if (!me.agent) return 'agent'
     if (!(me.relay?.connected && me.relay.messages_access && me.relay.chat_found)) return 'mac'

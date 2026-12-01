@@ -22,7 +22,7 @@ The agents have no calling API, so their own chat is the pipe. Your phone record
 
 | Folder | What | Runs |
 |---|---|---|
-| `app/` | Go + SQLite server with the React (Vite) phone app embedded. Google sign-in, onboarding, the call engine (`calls.go`), ringing and Web Push (`ring.go`, `push.go`), the relay hub (`relay.go`), Fast-mode transcription (`deepgram.go`), and the install script that serves the relay. | [CraftIt](https://craftit.here), deployed from GitHub Actions on every push to `main` |
+| `app/` | Go + SQLite server with the React (Vite) phone app embedded. A landing page for visitors (`Landing.tsx`, also at `/about`), Google sign-in, onboarding, the call engine (`calls.go`), ringing and Web Push (`ring.go`, `push.go`), the relay hub (`relay.go`), Fast-mode transcription (`deepgram.go`), and the install script that serves the relay. | [CraftIt](https://craftit.here), deployed from GitHub Actions on every push to `main` |
 | `relay/` | The Mac relay, in Go: reads the agent's conversation from `~/Library/Messages/chat.db` (read-only), sends texts and voice notes through Messages with AppleScript, converts audio with macOS's built-in `afconvert`. Installed as a LaunchAgent. | Your Mac |
 | `docs/RELAY_PROTOCOL.md` | The contract between the two. | |
 
@@ -41,3 +41,7 @@ Notable details:
 ## Status
 
 An experiment built in public. It works today for anyone with a Mac. Reaching people without a Mac needs a hosted iMessage identity (for example a group chat with the agent and a bot number) or the agent platforms opening a real voice connection.
+
+## License
+
+[MIT](LICENSE)
