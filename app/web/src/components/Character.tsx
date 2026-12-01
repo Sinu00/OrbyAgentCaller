@@ -17,6 +17,7 @@ export const LOOKS: Record<string, AgentLook> = {
   instinct: { light: '#ffe2b8', mid: '#f08f52', deep: '#7c2c1d', swirl: '#ffd27a', hue: '#e98a4c' },
   dots: { light: '#dfeaff', mid: '#6f95e8', deep: '#1f2f66', swirl: '#9fe0ff', hue: '#7d9be0' },
   muse: { light: '#f3e0ff', mid: '#b07be6', deep: '#43205f', swirl: '#ffb3e6', hue: '#b583e0' },
+  other: { light: '#e2f7f2', mid: '#55b3a4', deep: '#17423c', swirl: '#b8fff0', hue: '#5fb3a6' },
 }
 
 export const lookFor = (id: string): AgentLook => LOOKS[id] ?? LOOKS.instinct

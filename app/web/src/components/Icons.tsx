@@ -59,3 +59,42 @@ export const Share = ({ size }: P) => (
     <path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
   </svg>
 )
+export const Check = ({ size }: P) => (
+  <svg {...s(size)} strokeWidth={2.4}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+)
+export const Copy = ({ size }: P) => (
+  <svg {...s(size)}>
+    <rect x="9" y="9" width="12" height="12" rx="2.5" />
+    <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+  </svg>
+)
+export const Gear = ({ size }: P) => (
+  <svg {...s(size)}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" />
+  </svg>
+)
+export const Laptop = ({ size }: P) => (
+  <svg {...s(size)}>
+    <rect x="4" y="4" width="16" height="11" rx="2" />
+    <path d="M2 19h20" />
+  </svg>
+)
+export const ArrowRight = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+)
+export const Bolt = ({ size }: P) => (
+  <svg {...s(size)}>
+    <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+  </svg>
+)
+export const Plus = ({ size }: P) => (
+  <svg {...s(size)}>
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <path d="M12 8v8M8 12h8" />
+  </svg>
+)
