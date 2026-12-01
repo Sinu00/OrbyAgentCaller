@@ -1,8 +1,8 @@
 import Lenis from 'lenis'
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Character, lookFor, type Mood } from './components/Character'
-import { ArrowRight, Bolt, Laptop, Message, MicOff, Phone, PhoneDown, Waves } from './components/Icons'
-import { Backdrop, Dots } from './ui'
+import { ArrowRight, Bell, Bolt, Laptop, Message, Mic, Phone, PhoneDown, Waves } from './components/Icons'
+import { Backdrop } from './ui'
 import './landing.css'
 
 // The public page people land on from LinkedIn: what Orby is, a live demo
@@ -89,38 +89,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       </nav>
 
       {/* ---------- hero ---------- */}
-      <header className="l-hero" id="top">
-        <div className="l-hero-copy">
-          <a className="l-eyebrow glass" href={GITHUB} target="_blank" rel="noreferrer">
-            <i className="l-live" /> Built in public · Open source <ArrowRight size={14} />
-          </a>
-          <h1 className="l-h1">
-            <SplitWords text="Call the AI agents" />
-            <br />
-            <SplitWords text="you text." offset={4} accent />
-          </h1>
-          <p className="l-lead l-fade" style={{ '--d': '520ms' } as CSSProperties}>
-            Instinct, Dots and other agents live in your messages. Orby lets you talk to them out loud, in any language, and lets them ring you back.
-          </p>
-          <div className="l-ctas l-fade" style={{ '--d': '640ms' } as CSSProperties}>
-            <Magnetic>
-              <button className="l-btn cream" onClick={start}>
-                {startLabel} <ArrowRight size={18} />
-              </button>
-            </Magnetic>
-            <a className="l-btn glass" href={GITHUB} target="_blank" rel="noreferrer">
-              <GitHubMark /> Star on GitHub
-            </a>
-          </div>
-          <p className="l-small l-fade" style={{ '--d': '760ms' } as CSSProperties}>Free · iPhone + Mac · Works in English, Malayalam, and more</p>
-        </div>
-
-        <div className="l-hero-demo l-fade" style={{ '--d': '300ms' } as CSSProperties}>
-          <Tilt>
-            <DemoCall />
-          </Tilt>
-        </div>
-      </header>
+      <Hero start={start} startLabel={startLabel} onWhy={go('faq')} />
 
       {/* ---------- works with ---------- */}
       <section className="l-strip" data-reveal>
@@ -346,81 +315,6 @@ function ScrollWords({ text }: { text: string }) {
   )
 }
 
-// ---- the demo call in the hero ---------------------------------------------------------
-
-type Beat = { mood: Mood; ms: number; who?: 'You' | 'Instinct'; text?: string; note?: string; status?: string }
-const SCRIPT: Beat[] = [
-  { mood: 'ringing', ms: 2300, status: 'calling…' },
-  { mood: 'listening', ms: 2700, who: 'You', text: "Hey Instinct, what's on for tomorrow?" },
-  { mood: 'thinking', ms: 2100 },
-  { mood: 'speaking', ms: 3500, who: 'Instinct', text: "Two meetings, and you said you'd call your mom at 7." },
-  { mood: 'listening', ms: 3300, who: 'You', text: 'ശരി, ഏഴു മണിക്ക് ഓർമ്മിപ്പിക്കണേ', note: 'Malayalam · “Okay, remind me at 7”' },
-  { mood: 'thinking', ms: 1900 },
-  { mood: 'speaking', ms: 3000, who: 'Instinct', text: "Sure. I'll ring you at 7." },
-  { mood: 'idle', ms: 1800, status: 'call ended' },
-]
-
-function DemoCall() {
-  const [at, setAt] = useState(0)
-  const [secs, setSecs] = useState(0)
-  const beat = SCRIPT[at]
-  useEffect(() => {
-    const t = window.setTimeout(() => setAt((a) => (a + 1) % SCRIPT.length), beat.ms)
-    return () => clearTimeout(t)
-  }, [at, beat.ms])
-  useEffect(() => {
-    if (at === 0) setSecs(0)
-  }, [at])
-  useEffect(() => {
-    const t = window.setInterval(() => setSecs((s) => (SCRIPT[at].status ? s : s + 1)), 1000)
-    return () => clearInterval(t)
-  }, [at])
-  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
-  const talking = beat.who === 'You'
-  return (
-    <div className="l-phone">
-      <div className="l-phone-screen" style={{ '--agent-hue': lookFor('instinct').hue } as CSSProperties}>
-        <div className="l-island" />
-        <div className="l-call-head">
-          <span className="l-mini-pill"><Waves size={11} /> Natural</span>
-          <b>Instinct</b>
-          <small>{beat.status ?? clock}</small>
-        </div>
-        <div className={`l-call-orb ${beat.mood} ${talking ? 'talking' : ''}`}>
-          <div className="l-halo" />
-          <Character agent="instinct" mood={talking ? 'listening' : beat.mood} size={150} />
-        </div>
-        <div className="l-caption-slot">
-          <div className="l-caption glass" key={at}>
-            {beat.mood === 'thinking' ? (
-              <>
-                <small>Instinct</small>
-                <span>heard you · thinking<Dots /></span>
-              </>
-            ) : beat.text ? (
-              <>
-                <small>{beat.who}</small>
-                <span>{beat.text}</span>
-                {beat.note && <em>{beat.note}</em>}
-              </>
-            ) : (
-              <>
-                <small>Orby</small>
-                <span>{beat.mood === 'ringing' ? 'Calling Instinct' : 'Call ended'}</span>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="l-call-ctls">
-          <span className="glass"><MicOff size={18} /></span>
-          <span className="end"><PhoneDown size={20} /></span>
-          <span className="glass on"><Message size={17} /></span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // ---- lock screen: the agent calls you ---------------------------------------------------
 
 function LockDemo() {
@@ -620,21 +514,32 @@ function Magnetic({ children }: { children: ReactNode }) {
   )
 }
 
-// The hero phone tilts gently with the cursor.
-function Tilt({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
+// ---- hero: one line, the orb, and how a call works around it -----------------------------
+
+const STEP_MOODS: Mood[] = ['listening', 'thinking', 'speaking']
+
+function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: string; onWhy: (e: React.MouseEvent) => void }) {
+  const ref = useRef<HTMLElement>(null)
+  const [step, setStep] = useState(0)
+
+  // the orb walks through a call: you speak → it's sent → it answers
+  useEffect(() => {
+    const t = window.setInterval(() => setStep((s) => (s + 1) % 3), 2600)
+    return () => clearInterval(t)
+  }, [])
+
+  // cards drift with the cursor, each at its own depth
   useEffect(() => {
     const el = ref.current
     if (!el || reduced() || !matchMedia('(hover: hover)').matches) return
     let frame = 0
-    let tx = 0
-    let ty = 0
     const move = (e: PointerEvent) => {
-      tx = (e.clientX / window.innerWidth - 0.5) * 2
-      ty = (e.clientY / window.innerHeight - 0.5) * 2
+      const x = (e.clientX / window.innerWidth - 0.5) * 2
+      const y = (e.clientY / window.innerHeight - 0.5) * 2
       frame ||= requestAnimationFrame(() => {
         frame = 0
-        el.style.transform = `perspective(1200px) rotateY(${tx * -7}deg) rotateX(${ty * 5}deg) translate3d(${tx * -6}px, ${ty * -4}px, 0)`
+        el.style.setProperty('--mx', x.toFixed(3))
+        el.style.setProperty('--my', y.toFixed(3))
       })
     }
     window.addEventListener('pointermove', move)
@@ -643,9 +548,107 @@ function Tilt({ children }: { children: ReactNode }) {
       cancelAnimationFrame(frame)
     }
   }, [])
+
   return (
-    <div className="l-tilt" ref={ref}>
-      {children}
+    <header className="h-hero" id="top" ref={ref}>
+      <div className="h-copy">
+        <h1 className="h-title">
+          <span className="h-line"><SplitWords text="You already text your agent." /></span>
+          <span className="h-line h-italic"><SplitWords text="Now call it." offset={5} accent /></span>
+        </h1>
+        <p className="h-sub l-fade" style={{ '--d': '560ms' } as CSSProperties}>
+          Instinct, Dots and other AI agents live in your messages. Orby turns that chat into a phone call, in any language, and lets them ring you back.
+        </p>
+        <div className="l-ctas h-ctas l-fade" style={{ '--d': '680ms' } as CSSProperties}>
+          <Magnetic>
+            <button className="l-btn cream" onClick={start}>
+              {startLabel} <ArrowRight size={18} />
+            </button>
+          </Magnetic>
+          <a className="l-btn glass" href={GITHUB} target="_blank" rel="noreferrer">
+            <GitHubMark /> Star on GitHub
+          </a>
+        </div>
+        <a className="h-why l-fade" href="#faq" onClick={onWhy} style={{ '--d': '800ms' } as CSSProperties}>
+          Needs a Mac with Messages. Here's why
+        </a>
+      </div>
+
+      <div className="h-badge l-fade" style={{ '--d': '900ms' } as CSSProperties} aria-hidden>
+        <svg className="h-badge-ring" viewBox="0 0 120 120">
+          <defs>
+            <path id="h-circle" d="M60,60 m-47,0 a47,47 0 1,1 94,0 a47,47 0 1,1 -94,0" />
+          </defs>
+          <text>
+            <textPath href="#h-circle">FOR IPHONE · ANY AGENT ON IMESSAGE · </textPath>
+          </text>
+        </svg>
+        <span className="h-badge-orb"><Character agent="instinct" mood="idle" size={46} /></span>
+      </div>
+
+      <div className="h-stage">
+        <svg className="h-lines" viewBox="0 0 1200 900" aria-hidden>
+          <path d="M140 250 C 150 470, 230 540, 300 568" />
+          <path d="M1075 372 C 1080 450, 1020 500, 960 528" />
+        </svg>
+
+        <Float className="h-side left" depth={14} r={-5} delay={950}>
+          <span className="h-side-ico"><Waves size={18} /></span>
+          <b>Talk in any language.</b>
+          <p>English, Malayalam, a mix. It hears your real voice.</p>
+        </Float>
+        <Float className="h-side right" depth={18} r={5} delay={1100}>
+          <span className="h-side-ico"><Bell size={18} /></span>
+          <b>It can call you back.</b>
+          <p>Reminders and urgent news ring like a real call.</p>
+        </Float>
+
+        <div className={`h-orb ${STEP_MOODS[step]}`}>
+          <span className="h-orb-glow" />
+          <Character agent="instinct" mood={STEP_MOODS[step]} size={290} />
+        </div>
+
+        <Float className={`h-step s0 ${step === 0 ? 'on' : ''}`} depth={26} r={-3} delay={1150}>
+          <span className="h-step-ico green"><Mic size={20} /></span>
+          <div><b>Speak</b><small>Talk like it's a phone call.</small></div>
+        </Float>
+        <Float className={`h-step s1 ${step === 1 ? 'on' : ''}`} depth={34} r={-2} delay={1300}>
+          <span className="h-step-ico blue"><Message size={19} /></span>
+          <div><b>Sent</b><small>Reaches your agent as a voice note.</small></div>
+        </Float>
+        <Float className={`h-step s2 ${step === 2 ? 'on' : ''}`} depth={28} r={4} delay={1450}>
+          <span className="h-step-ico orange"><Waves size={20} /></span>
+          <div><b>Answer</b><small>Plays back in its own voice.</small></div>
+        </Float>
+
+        <Float className="h-tile t0" depth={40} r={-6} delay={1550}>
+          <Character agent="instinct" mood="idle" size={58} />
+          <b>Instinct</b>
+          <small><i className="dot on" /> Connected</small>
+        </Float>
+        <Float className="h-tile t1 dark" depth={36} r={6} delay={1650}>
+          <Character agent="dots" mood="idle" size={58} />
+          <b>Dots</b>
+          <small><i className="dot on" /> Connected</small>
+        </Float>
+
+        <div className="h-note left l-fade" style={{ '--d': '1700ms' } as CSSProperties}>
+          <span className="h-rule" />
+          <p>Tap call, talk, hang up.<br />Or let your agent ring you.</p>
+        </div>
+        <div className="h-note right l-fade" style={{ '--d': '1800ms' } as CSSProperties}>
+          <span className="h-rule" />
+          <p>Free and open source.<br />No new AI to pay for.</p>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function Float({ className, depth, r, delay, children }: { className: string; depth: number; r: number; delay: number; children: ReactNode }) {
+  return (
+    <div className={`h-float ${className}`} style={{ '--depth': depth, '--r': `${r}deg`, '--delay': `${delay}ms` } as CSSProperties}>
+      <div className="h-float-in glass">{children}</div>
     </div>
   )
 }
