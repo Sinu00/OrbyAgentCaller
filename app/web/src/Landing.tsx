@@ -8,10 +8,10 @@ import './landing.css'
 // The public page people land on from LinkedIn: what Orby is, a live demo
 // call, how it works, and a way in. "Try Orby" opens the onboarding.
 
-const GITHUB = 'https://github.com/Sinu00/agent-call'
-const LINKEDIN = 'https://www.linkedin.com/in/muhammedsinanms'
+export const GITHUB = 'https://github.com/Sinu00/agent-call'
+export const LINKEDIN = 'https://www.linkedin.com/in/muhammedsinanms'
 // cookie-free counts (visits, Try Orby taps); see /api/stats
-const count = (name: string) =>
+export const count = (name: string) =>
   fetch('/api/hit', { method: 'POST', body: JSON.stringify({ name }), keepalive: true, headers: { 'Content-Type': 'application/json' } }).catch(() => {})
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -228,6 +228,9 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
           <h2 className="l-h2">Good to know.</h2>
         </div>
         <div className="l-faq" data-reveal>
+          <Faq q="How do I call Instinct?">
+            Open Orby on your iPhone, connect your Mac with a 4-letter code, and tap Call Instinct. <a className="l-inline" href="/call-instinct">Here's the step-by-step guide.</a>
+          </Faq>
           <Faq q="Do I need a Mac?">
             Yes, for now. iMessage only runs on Apple computers, so a small helper on your Mac passes the messages along. Your phone does the talking.
           </Faq>
@@ -262,7 +265,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <footer className="l-foot">
         <span className="l-logo"><Character agent="instinct" mood="idle" size={24} /> Orby</span>
         <span>
-          Built in public by <a href={LINKEDIN} target="_blank" rel="noreferrer">Muhammed Sinan</a> · <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a> · MIT License
+          <a href="/call-instinct">How to call Instinct</a> · Built in public by <a href={LINKEDIN} target="_blank" rel="noreferrer">Muhammed Sinan</a> · <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a> · MIT License
         </span>
       </footer>
     </div>
@@ -643,7 +646,7 @@ function Flow() {
   )
 }
 
-function Faq({ q, children }: { q: string; children: ReactNode }) {
+export function Faq({ q, children }: { q: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={`l-q ${open ? 'open' : ''}`}>
@@ -660,7 +663,7 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
   )
 }
 
-function GitHubMark({ size = 18 }: { size?: number }) {
+export function GitHubMark({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.82 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" />
@@ -671,7 +674,7 @@ function GitHubMark({ size = 18 }: { size?: number }) {
 // ---- motion helpers -----------------------------------------------------------------------
 
 // Buttons lean toward the cursor a little.
-function Magnetic({ children }: { children: ReactNode }) {
+export function Magnetic({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -760,6 +763,7 @@ function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: str
         <a className="h-why l-fade" href="#faq" onClick={onWhy} style={{ '--d': '800ms' } as CSSProperties}>
           Needs a Mac with Messages. Here's why
         </a>
+        <TriedCount />
       </div>
 
       <div className="h-badge l-fade" style={{ '--d': '900ms' } as CSSProperties} aria-hidden>
@@ -873,6 +877,26 @@ function AgentName() {
           {n}.
         </span>
       ))}
+    </span>
+  )
+}
+
+// "N people have called their agent": shown once the number is worth showing.
+function TriedCount() {
+  const [label, setLabel] = useState('')
+  useEffect(() => {
+    fetch('/api/stats')
+      .then((r) => r.json())
+      .then((s: { people_who_called: number; calls: number }) => {
+        if (s.people_who_called >= 20) setLabel(`${s.people_who_called.toLocaleString()} people have already called their agent`)
+        else if (s.calls >= 25) setLabel(`${s.calls.toLocaleString()} calls made with Orby so far`)
+      })
+      .catch(() => {})
+  }, [])
+  if (!label) return null
+  return (
+    <span className="h-count glass">
+      <i className="h-live" /> {label}
     </span>
   )
 }

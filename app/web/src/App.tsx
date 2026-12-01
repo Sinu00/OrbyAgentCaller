@@ -3,6 +3,7 @@ import { Call, Incoming } from './CallScreens'
 import { Home } from './Home'
 import { Landing } from './Landing'
 import { MacSetup } from './MacSetup'
+import { CallInstinct } from './CallInstinct'
 import { Onboarding } from './Onboarding'
 import { api, isStandalone, registerSW, unlockAudio, type Me } from './lib'
 import { Backdrop } from './ui'
@@ -19,6 +20,7 @@ if (!location.pathname.startsWith('/app') && location.pathname !== '/mac' && (is
   history.replaceState(null, '', '/app' + location.search)
 }
 const MAC = location.pathname === '/mac' // the Mac half of setup
+const GUIDE = location.pathname === '/call-instinct'
 const LANDING = !location.pathname.startsWith('/app') && !MAC
 const FROM_LANDING = params.get('start') === '1' // "Try Orby" already said hello
 
@@ -85,6 +87,7 @@ export function App() {
   }
 
   if (MAC) return <MacSetup />
+  if (GUIDE) return <CallInstinct signedIn={!!me?.signed_in} />
   if (LANDING) return <Landing signedIn={!!me?.signed_in} />
   if (!me) return <Backdrop />
 

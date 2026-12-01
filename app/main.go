@@ -94,7 +94,7 @@ func main() {
 
 	mux.HandleFunc("GET /icons/{name}", serveIcon)
 	mux.HandleFunc("POST /_jobs/{name}", jobHandler(db))
-	mux.Handle("/", frontend(webDist))
+	mux.Handle("/", frontend(webDist, publicURL))
 
 	// 127.0.0.1 only: CraftIt's proxy is the public entry point.
 	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: redirectTo(os.Getenv("REDIRECT_TO"), noIndex(mux)), ReadHeaderTimeout: 10 * time.Second}
