@@ -192,8 +192,7 @@ html.lenis, html.lenis body, html.lenis #root { height: auto; }
 /* ---- hero (centred: one line, the orb, cards around it) ------------------------------ */
 .h-hero { position: relative; max-width: 1280px; margin: 0 auto; padding: 150px var(--gut) 40px; --mx: 0; --my: 0; }
 .h-copy { position: relative; z-index: 3; max-width: 1180px; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: center; }
-.h-title { font-family: 'Bricolage Grotesque', var(--font); font-weight: 700; font-size: clamp(44px, 5.7vw, 92px); line-height: 0.95; letter-spacing: -0.05em; font-variation-settings: 'opsz' 96; }
-.h-title .h-italic { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-size: 1.12em; letter-spacing: -0.035em; line-height: 0.95; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; }
+.h-title { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(52px, 7.3vw, 116px); line-height: 0.92; letter-spacing: -0.03em; }
 .h-line { display: block; text-wrap: balance; }
 .h-italic { font-style: italic; }
 .h-title .l-word-mask { padding: 0 0.07em 0.2em; margin: 0 -0.07em -0.2em; }
@@ -456,7 +455,7 @@ html.lenis, html.lenis body, html.lenis #root { height: auto; }
 
   /* hero */
   .h-hero { padding-top: 112px; }
-  .h-title { font-size: clamp(40px, 11vw, 58px); }
+  .h-title { font-size: clamp(46px, 12.4vw, 64px); }
   .h-sub { margin-top: 22px !important; font-size: 16.5px; }
   .h-ctas { margin-top: 26px; width: 100%; flex-direction: column; }
   .h-step { display: none; }
