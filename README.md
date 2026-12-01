@@ -1,58 +1,43 @@
 # Agent Call
 
-**Phone calls with the AI agents you text.** You can message agents like Instinct, send them voice notes, and get voice notes back, but you can't call them, and they can't call you. Agent Call fixes that: tap **Call Instinct** and talk out loud, or let Instinct ring your phone when it has something to tell you.
+**Phone calls with the AI agents you text.** You can message agents like Instinct or Dots, send them voice notes and get voice notes back, but you can't call them, and they can't call you. Agent Call fixes that: tap **Call Instinct** and talk out loud, or let Instinct ring your phone when it has something to tell you.
 
 ```
- iPhone (web app)  ⇄  Agent Call app (Go, on CraftIt)  ⇄  bridge on your Mac  ⇄  iMessage  ⇄  Instinct
-     live audio          call setup, notifications           speech ⇄ text          the agent's own chat
+ your phone ──── turns (audio) ───▶ Agent Call app (Go, CraftIt) ──── iMessage jobs ───▶ relay on your Mac ──▶ Messages ──▶ agent
+            ◀── replies, live ────                                 ◀── agent's replies ──                  ◀──          ◀──
 ```
 
-The agents have no calling API, so the chat is the pipe. What you say is recorded and sent to the agent as a voice message from your own Mac (in any language: English, Malayalam, a mix), and its reply (a voice note in its own voice, or text read aloud) plays on the call. It's turn-based, like a walkie-talkie: the agent takes 10 to 20 seconds to think, and the call shows that while you wait.
+The agents have no calling API, so their own chat is the pipe. Your phone records each thing you say; the app sends it to the agent through a tiny relay on your Mac (iMessage only runs on Apple hardware, signed in as you, which is how the agent knows it's you); the agent's reply streams back to your phone and plays. Calls are turn-based, like a walkie-talkie: agents take 10 to 25 seconds to think.
 
 ## What it does
 
-- **Call your agent.** A warm, frosted-glass phone app with a living orb for each agent that blinks, listens, thinks and speaks.
-- **Your agent calls you.** When the agent messages you on its own (a reminder, an update), your phone gets "📞 Instinct is calling". Answer and the call opens with what it said.
-- **The first call teaches the agent the protocol.** Its opening message carries the rules (`📞 CALL STARTED` means a live voice call, reply only with short voice notes in my language, ask to repeat if unclear, `📞 CALL ENDED` goes back to texting, start a message with 📞 to call me) and asks the agent to just say hi. Later calls only send the short opener; when the rules change, the next call teaches them again.
+- **Two ways to talk.**
+  - **Natural:** your voice goes to the agent as a voice note and it answers in its own voice. Any language (tested in English and Malayalam).
+  - **Fast:** your speech is transcribed and sent as text, and your phone reads the text reply aloud. About twice as quick.
+- **Your agent calls you.** When it messages you on its own (a reminder, something urgent), your phone shows "📞 Instinct is calling". Answer and the call opens with what it said.
+- **The first call teaches the agent the protocol.** Its opening message carries the rules: `📞 CALL STARTED`, voice or text mode, ask to repeat if unclear, `📞 CALL ENDED`, start a message with 📞 to call me. It ends with "just say hi" so the agent picks up like a person. Later calls send a short opener.
+- **Onboarding that sets itself up.** Sign in with Google, pick your agent, paste one command on your Mac, and a live checklist turns green as the relay connects, gets Messages access and finds your chat.
 
-## How it's built
+## Layout
 
-| Part | What | Where |
+| Folder | What | Runs |
 |---|---|---|
-| `app/` | Go server + SQLite + React (Vite) web app, installable to the iPhone home screen. Access-code sign-in, WebRTC call setup relayed to the bridge, Web Push for incoming calls, call history. | Deployed to [CraftIt](https://craftit.here) from GitHub Actions on every push to `main`. |
-| `bridge/` | Python + [Pipecat](https://github.com/pipecat-ai/pipecat). Answers the phone's WebRTC call, records each turn of your speech and sends it to the agent as an iMessage voice message, and plays the agent's voice notes (or reads its text with Deepgram TTS) back into the call. Watches the chat to ring your phone when the agent reaches out. | Runs on your Mac (it needs Messages). |
+| `app/` | Go + SQLite server with the React (Vite) phone app embedded. Google sign-in, onboarding, the call engine (`calls.go`), ringing and Web Push (`ring.go`, `push.go`), the relay hub (`relay.go`), Fast-mode transcription (`deepgram.go`), and the install script that serves the relay. | [CraftIt](https://craftit.here), deployed from GitHub Actions on every push to `main` |
+| `relay/` | The Mac relay, in Go: reads the agent's conversation from `~/Library/Messages/chat.db` (read-only), sends texts and voice notes through Messages with AppleScript, converts audio with macOS's built-in `afconvert`. Installed as a LaunchAgent. | Your Mac |
+| `docs/RELAY_PROTOCOL.md` | The contract between the two. | |
 
 Notable details:
-
-- **iMessage as a transport.** `bridge/imessage.py` sends with AppleScript and reads replies from `~/Library/Messages/chat.db` (read-only, one conversation only), including voice-note attachments and the `attributedBody` text newer macOS stores.
-- **Your voice, not a transcript.** Silero VAD finds where you start and stop; each turn becomes an AAC voice message (sent via `~/Pictures/AgentCall`, a folder Messages may attach from). The agent hears your tone and your language. Its 👀 tapback shows as "heard you" on the call. (`INPUT_MODE=text` switches back to Deepgram transcription.)
-- **Turn-taking for a slow agent.** Your turn is sent after a short pause. A ringback tone plays until the agent's first reply ("picks up") and soft ticks play while it thinks.
-- **Echo protection.** Speech that starts while the agent's voice is playing is ignored, so the agent never hears itself.
+- **Turns are recorded in the browser.** An adaptive voice detector cuts the mic into turns (speech, then 1.3 s of quiet). It pauses while the agent talks, so the agent never hears itself. No live audio connection is needed, which also makes it work on mobile data.
+- **Messages only attaches files from certain folders**, so the relay sends voice notes from `~/Pictures/AgentCall`.
+- **Tapbacks are signals, not messages.** The agent's 👀 shows as "heard you" on the call and never rings your phone.
+- **Ringing rules.** A message starting with 📞 always rings. Any other message rings only if you haven't texted the agent in the last 3 minutes and no call ended in the last 90 seconds.
 
 ## Run it
 
-**Bridge (on the Mac that has Messages):**
+**App:** `cd app && make api` (Go on :3000) and `make web-dev` (Vite on :5173). Environment: `PUBLIC_URL`, `DEEPGRAM_API_KEY` (Fast mode and voice-note previews), and `DEV_LOGIN=1` locally to sign in without Google at `/auth/dev`.
 
-```sh
-python3.13 -m venv .venv
-.venv/bin/pip install "pipecat-ai[deepgram,silero,webrtc,runner]==1.14.0" python-dotenv
-# give your terminal Full Disk Access (System Settings > Privacy & Security) so it can read Messages
-cat > .env <<'ENV'
-DEEPGRAM_API_KEY=...
-AGENT_ID=instinct
-AGENT_NAME=Instinct
-AGENT_HANDLE=+1XXXXXXXXXX        # the number or email the agent texts you from
-REPLY_MODE=voice                 # voice: agent answers with voice notes; text: its text is read aloud
-HUB_URL=https://<your-app>.craftit.here
-BRIDGE_TOKEN=...                 # same value as the app's BRIDGE_TOKEN
-ENV
-.venv/bin/python bridge/daemon.py
-```
-
-Handy checks: `python3 bridge/try_pipe.py <handle>` chats with the agent from the terminal, and `DRY_RUN=1 .venv/bin/python bridge/daemon.py --ring-test "Reminder"` uses an echo agent instead of the real one.
-
-**App:** see `app/AGENTS.md`. Environment: `ACCESS_CODE`, `BRIDGE_TOKEN`, `PUBLIC_URL`.
+**Relay:** `cd relay && go test ./... && go build -o agent-call-relay .`. Users install it from the app's onboarding (`curl -fsSL <app>/install.sh | sh -s -- <code>`). Run `agent-call-relay status` or `uninstall` any time.
 
 ## Status
 
-An experiment built in public. It works for one person with a Mac today. Getting it to people without a Mac needs either a hosted relay (for example a group chat with the agent and a bot account) or the agent platforms opening a real voice connection.
+An experiment built in public. It works today for anyone with a Mac. Reaching people without a Mac needs a hosted iMessage identity (for example a group chat with the agent and a bot number) or the agent platforms opening a real voice connection.

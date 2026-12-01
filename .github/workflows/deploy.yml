@@ -1,6 +1,6 @@
-# Builds the web app (app/) into one Linux binary and uploads it to CraftIt.
-# Runs on every push to main that touches app/. The Mac bridge (bridge/) runs
-# on your own Mac and isn't deployed.
+# Builds the Mac relay (relay/) for Apple Silicon and Intel, embeds it in the
+# web app (app/), builds that into one Linux binary and uploads it to CraftIt.
+# The install command in the app then always serves the matching relay.
 #
 # Repo setup (once):
 #   gh secret set CRAFTIT_TOKEN --body "<deploy token>"
@@ -12,7 +12,7 @@ name: Deploy to CraftIt
 on:
   push:
     branches: [main]
-    paths: ["app/**", ".github/workflows/deploy.yml"]
+    paths: ["app/**", "relay/**", ".github/workflows/deploy.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -37,7 +37,20 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: app/go.mod
-          cache-dependency-path: app/go.sum
+          cache-dependency-path: |
+            app/go.sum
+            relay/go.sum
+
+      - name: Test and build the Mac relay
+        working-directory: relay
+        run: |
+          go vet ./...
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=${GITHUB_SHA::7}" \
+              -o ../app/relaybin/agent-call-relay-darwin-$arch .
+          done
+          ls -la ../app/relaybin
 
       - name: Build frontend
         working-directory: app/web
