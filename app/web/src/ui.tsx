@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Character, type Mood } from './components/Character'
 import { Check, Copy } from './components/Icons'
 
 export const AGENTS = [
@@ -17,6 +18,7 @@ export function Backdrop({ hue }: { hue?: string }) {
         <i />
         <i />
       </div>
+      <div className="backdrop-fade" />
       <div className="grain" />
     </>
   )
@@ -62,6 +64,72 @@ export function CheckRow({ state, title, detail }: { state: 'done' | 'wait' | 't
       <div>
         <b>{title}</b>
         {detail && <p>{detail}</p>}
+      </div>
+    </div>
+  )
+}
+
+// Orby as a guide: a big orb whose eyes follow your finger, that wiggles when
+// you tap it, and says each step in its own words.
+const BOOPS = ['Hehe, that tickles.', 'Hi again!', "I'm listening.", 'Boop!', 'Almost there, promise.']
+
+export function Guide({ say, mood = 'idle', size = 190, agent = 'instinct' }: { say: ReactNode; mood?: Mood; size?: number; agent?: string }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  const [look, setLook] = useState<{ x: number; y: number }>()
+  const [boops, setBoops] = useState(0)
+  const [reacting, setReacting] = useState(false)
+
+  useEffect(() => {
+    let frame = 0
+    let idle = 0
+    const follow = (x: number, y: number) => {
+      const el = ref.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const dx = (x - (r.left + r.width / 2)) / (window.innerWidth / 2)
+      const dy = (y - (r.top + r.height / 2)) / (window.innerHeight / 2)
+      frame ||= requestAnimationFrame(() => {
+        frame = 0
+        setLook({ x: Math.max(-1, Math.min(1, dx)), y: Math.max(-1, Math.min(1, dy)) })
+      })
+      clearTimeout(idle)
+      idle = window.setTimeout(() => setLook(undefined), 2500)
+    }
+    const onMove = (e: PointerEvent) => follow(e.clientX, e.clientY)
+    const onTouch = (e: TouchEvent) => e.touches[0] && follow(e.touches[0].clientX, e.touches[0].clientY)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('touchstart', onTouch, { passive: true })
+    window.addEventListener('touchmove', onTouch, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('touchstart', onTouch)
+      window.removeEventListener('touchmove', onTouch)
+      cancelAnimationFrame(frame)
+      clearTimeout(idle)
+    }
+  }, [])
+
+  const boop = () => {
+    setBoops((b) => b + 1)
+    setReacting(true)
+    navigator.vibrate?.(12)
+    window.setTimeout(() => setReacting(false), 1400)
+  }
+
+  return (
+    <div className="guide">
+      <button
+        ref={ref}
+        className={`guide-orb ${boops ? (boops % 2 ? 'boop-a' : 'boop-b') : ''}`}
+        style={{ '--gx': look?.x ?? 0, '--gy': look?.y ?? 0 } as CSSProperties}
+        onClick={boop}
+        aria-label="Orby"
+      >
+        <span className="guide-glow" />
+        <Character agent={agent} mood={reacting ? 'speaking' : mood} size={size} look={look} />
+      </button>
+      <div className="guide-bubble glass" key={reacting ? `boop${boops}` : 'say'}>
+        {reacting ? BOOPS[(boops - 1) % BOOPS.length] : say}
       </div>
     </div>
   )

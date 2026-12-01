@@ -52,12 +52,12 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .orb * { animation: none !important; } }
 `
 
-export function Character({ agent, mood = 'idle', size = 180 }: { agent: string; mood?: Mood; size?: number }) {
+export function Character({ agent, mood = 'idle', size = 180, look }: { agent: string; mood?: Mood; size?: number; look?: { x: number; y: number } }) {
   const l = lookFor(agent)
   const id = useId().replace(/:/g, '')
   const off = mood === 'off'
   // where the eyes look
-  const gaze = mood === 'thinking' ? 'translate(9px,-9px)' : mood === 'listening' ? 'translate(0,2px)' : 'translate(0,0)'
+  const gaze = look ? `translate(${(look.x * 11).toFixed(1)}px,${(look.y * 9).toFixed(1)}px)` : mood === 'thinking' ? 'translate(9px,-9px)' : mood === 'listening' ? 'translate(0,2px)' : 'translate(0,0)'
   return (
     <svg className={`orb mood-${mood}`} width={size} height={size} viewBox="0 0 200 200" role="img" aria-label={agent}>
       <style>{CSS}</style>

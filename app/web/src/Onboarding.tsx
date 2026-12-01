@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Character } from './components/Character'
-import { ArrowRight, Bell, Bolt, Laptop, Share, Waves } from './components/Icons'
+import { ArrowRight, Bell, Bolt, Share, Waves } from './components/Icons'
 import { api, enablePush, isIOS, isStandalone, pushEnabled, pushSupported, type Me } from './lib'
-import { AGENTS, Backdrop, CheckRow, CopyBox, Dots } from './ui'
+import { AGENTS, Backdrop, CheckRow, CopyBox, Dots, Guide } from './ui'
 
 // First-run experience. Signed out: welcome → (install on iPhone) → Google.
 // Signed in: pick your agent → connect your Mac → let it call you → ready.
@@ -111,11 +111,11 @@ function Install({ next }: { next: () => void }) {
 
 function SignIn({ error }: { error: string | null }) {
   return (
-    <div className="onb-body stagger">
-      <div className="center-orb"><Character agent="instinct" mood="listening" size={150} /></div>
+    <div className="onb-body stagger centered">
+      <Guide mood="listening" size={200} say={<>Hi, I'm <b>Orby</b>! Sign in so I remember you. Two minutes and you can call.</>} />
       <div>
         <h1 className="title">First, your account</h1>
-        <p className="sub lead">Your calls, your agent and your Mac stay linked to it. We only see your name and email.</p>
+        <p className="sub lead">We only see your name and email.</p>
       </div>
       {error && <p className="err">Sign-in didn't finish: {error}</p>}
       <a className="cta big google" href="/auth/google">
@@ -160,6 +160,7 @@ function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: strin
 
   return (
     <div className="onb-body stagger">
+      <Guide agent={kind === 'other' ? 'other' : kind} mood="listening" size={120} say="Who do you text the most? Pick them and I'll put the call through." />
       <div>
         <h1 className="title">Who do you want to call?</h1>
         <p className="sub lead">Pick the agent you already text. You can change it later.</p>
@@ -228,7 +229,7 @@ function ConnectMac({ me, back, next }: { me: Me; back: () => void; next: () => 
 
   return (
     <div className="onb-body stagger">
-      <div className="icon-hero"><Laptop size={30} /></div>
+      <Guide mood={allGood ? 'speaking' : online ? 'thinking' : 'listening'} size={130} say={allGood ? <>Got it! I can reach {agent} now.</> : <>The clever bit: your Mac passes my calls to {agent}. One paste and you're done.</>} />
       <div>
         <h1 className="title">Connect your Mac</h1>
         <p className="sub lead">
@@ -239,7 +240,9 @@ function ConnectMac({ me, back, next }: { me: Me; back: () => void; next: () => 
         <div className="glass panel">
           <p className="panel-label">On your Mac, open <b>Terminal</b> and paste:</p>
           {cmd ? <CopyBox text={cmd} /> : <p className="hint">Getting your install command<Dots /></p>}
-          <p className="hint">It downloads the relay, links it to your account and keeps it running in the background.</p>
+          <p className="hint">
+            <b>On your iPhone?</b> Tap Copy here, then paste on your Mac. Apple's Universal Clipboard moves it across when both are signed in to the same Apple ID.
+          </p>
         </div>
       )}
       <div className="checklist glass">
@@ -304,7 +307,7 @@ function Notify({ me, next, say }: { me: Me; next: () => void; say: (m: string) 
   }
   return (
     <div className="onb-body stagger">
-      <div className="center-orb"><Character agent={me.agent?.kind ?? 'instinct'} mood="ringing" size={150} /></div>
+      <Guide agent={me.agent?.kind ?? 'instinct'} mood="ringing" size={170} say={<>Want {agent} to ring you? I'll show <b>“📞 {agent} is calling”</b> right here.</>} />
       <div>
         <h1 className="title">Let {agent} call you</h1>
         <p className="sub lead">
@@ -346,6 +349,7 @@ function Ready({ me, refresh, onFinish }: { me: Me; refresh: () => void; onFinis
   }
   return (
     <div className="onb-body stagger">
+      <Guide agent={me.agent?.kind ?? 'instinct'} mood="speaking" size={130} say={<>All set! One last thing: how should calls with {agent} feel?</>} />
       <div>
         <h1 className="title">How should calls feel?</h1>
         <p className="sub lead">You can switch any time, even between calls.</p>

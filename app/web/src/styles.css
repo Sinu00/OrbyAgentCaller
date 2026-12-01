@@ -39,7 +39,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 input { font: inherit; color: inherit; }
 
 /* ---- living background: blurred warm light that drifts ---------------------- */
-.backdrop { position: fixed; inset: -20%; z-index: 0; overflow: hidden; pointer-events: none; }
+.backdrop {
+  position: fixed; z-index: 0; overflow: hidden; pointer-events: none;
+  /* sized from the top with large-viewport units: iOS 26 Home Screen apps size
+     fixed full-screen layers short, which left a dark band at the bottom */
+  top: -20vh; left: -20vw; width: 140vw; height: calc(140lvh + env(safe-area-inset-bottom, 0px) + 60px);
+}
+/* fade the bottom edge into the page colour, so any strip iOS leaves blends in */
+.backdrop-fade { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; height: 24vh; pointer-events: none; background: linear-gradient(to bottom, rgba(42, 23, 18, 0), #2a1712 96%); }
+html { background: #2a1712; }
 .backdrop { background: linear-gradient(170deg, #5a2a1c 0%, #3a1d15 45%, #2a1712 100%); }
 .backdrop i {
   position: absolute; border-radius: 50%; filter: blur(60px); opacity: 1;
@@ -328,3 +336,21 @@ input { font: inherit; color: inherit; }
 .mode-pill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 10px; }
 .call-portrait.talking { border-color: rgba(255, 241, 184, 0.7); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 4px rgba(255, 241, 184, 0.12), 0 30px 60px -30px rgba(0,0,0,0.55); }
 .call-notice { margin: -4px 0 8px; padding: 10px 14px; border-radius: 16px; font-size: 13.5px; color: var(--ink-2); max-width: 320px; }
+
+/* ---- Orby, the onboarding guide ----------------------------------------------------- */
+.onb-body.centered { justify-content: center; padding-bottom: 8vh; }
+.guide { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 4px 0 6px; }
+.guide-orb { position: relative; display: grid; place-items: center; border-radius: 50%; touch-action: manipulation; }
+.guide-orb > svg { position: relative; transform: translate(calc(var(--gx) * 8px), calc(var(--gy) * 6px)) rotate(calc(var(--gx) * 7deg)); transition: transform 500ms cubic-bezier(.2,.8,.2,1); }
+.guide-glow { position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 170, 110, .45), transparent 64%); filter: blur(16px); animation: breathe 3.6s ease-in-out infinite; }
+.guide-orb.boop-a > svg, .guide-orb.boop-b > svg { animation: jelly 700ms cubic-bezier(.2,.8,.2,1); }
+.guide-orb.boop-b > svg { animation-name: jelly2; }
+@keyframes jelly { 0% { scale: 1; } 25% { scale: 1.14 0.88; } 50% { scale: 0.92 1.08; } 75% { scale: 1.04 0.97; } 100% { scale: 1; } }
+@keyframes jelly2 { 0% { scale: 1; } 25% { scale: 1.14 0.88; } 50% { scale: 0.92 1.08; } 75% { scale: 1.04 0.97; } 100% { scale: 1; } }
+.guide-bubble {
+  position: relative; max-width: 320px; padding: 12px 16px; border-radius: 20px; text-align: center;
+  font-size: 15.5px; line-height: 1.4; color: var(--ink); animation: bubble 520ms cubic-bezier(.2,.8,.2,1) both;
+}
+.guide-bubble::before { content: ''; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); background: inherit; border-left: 1px solid var(--glass-edge); border-top: 1px solid var(--glass-edge); border-radius: 3px 0 0 0; }
+.guide-bubble b { color: var(--cream); }
+@keyframes bubble { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
