@@ -18,7 +18,7 @@ The agents have no calling API, so their own chat is the pipe. Your phone record
   - **Fast:** your speech is transcribed and sent as text, and your phone reads the text reply aloud. About twice as quick.
 - **Your agent calls you.** When it messages you on its own (a reminder, something urgent), your phone shows "📞 Instinct is calling". Answer and the call opens with what it said.
 - **The first call teaches the agent the protocol.** Its opening message carries the rules: `📞 CALL STARTED`, voice or text mode, ask to repeat if unclear, `📞 CALL ENDED`, start a message with 📞 to call me. It ends with "just say hi" so the agent picks up like a person. Later calls send a short opener.
-- **Onboarding without forms.** No sign-in needed (you can save your account with Google later). Paste one command on your Mac, then send your agent a short hello with a setup code: the relay spots it in Messages and Orby learns who your agent is, without you typing its number.
+- **Onboarding in a few taps.** No sign-in (save the account with Google later if you like). The phone shows a 4-letter code; on your Mac you open `orby.craftit.here/mac`, type it, and paste one command, so nothing is copied between devices. The Mac page walks you through Messages access. Instinct is recognised in your Messages automatically; for other agents you send a short hello with a setup code and Orby finds the chat.
 
 ## Layout
 

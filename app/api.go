@@ -27,12 +27,14 @@ type api struct {
 	lastCallEnd map[int64]time.Time
 	subs        map[int64]map[chan struct{}]struct{}
 	finding     map[int64]*finding // people waiting for the relay to spot their setup message
+	linked      map[string]linked  // recently used Mac codes, so the Mac page can show progress
+	tries       map[string][]time.Time
 }
 
 func newAPI(db *sql.DB, push *pusher, dg *deepgram, publicURL string) *api {
 	return &api{db: db, store: &store{db: db}, push: push, dg: dg, publicURL: publicURL,
 		relays: map[int64]*relayConn{}, waiters: map[string]chan relayMsg{}, calls: map[int64]*call{},
-		rings: map[int64]*ringing{}, lastCallEnd: map[int64]time.Time{}, subs: map[int64]map[chan struct{}]struct{}{}, finding: map[int64]*finding{}}
+		rings: map[int64]*ringing{}, lastCallEnd: map[int64]time.Time{}, subs: map[int64]map[chan struct{}]struct{}{}, finding: map[int64]*finding{}, linked: map[string]linked{}, tries: map[string][]time.Time{}}
 }
 
 func randID(n int) string {

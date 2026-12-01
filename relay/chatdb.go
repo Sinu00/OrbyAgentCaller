@@ -457,3 +457,24 @@ func (c ChatDB) FindSent(code string, since time.Time) (string, error) {
 	}
 	return "", rows.Err()
 }
+
+// HasHandles returns which of these handles have a conversation on this Mac.
+// It only checks the given numbers (known agents) and reads nothing else.
+func (c ChatDB) HasHandles(handles []string) ([]string, error) {
+	db, err := c.open()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	found := []string{}
+	for _, h := range handles {
+		var n int
+		if err := db.QueryRow("SELECT COUNT(*) FROM handle WHERE id = ?", h).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			found = append(found, h)
+		}
+	}
+	return found, nil
+}

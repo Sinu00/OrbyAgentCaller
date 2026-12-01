@@ -367,3 +367,11 @@ func TestFindSent(t *testing.T) {
 		t.Fatalf("matched a message older than since: %q", who)
 	}
 }
+
+func TestHasHandles(t *testing.T) {
+	f := newFixture(t)
+	got, err := f.chatDB.HasHandles([]string{"+16505056934", agentHandle})
+	if err != nil || len(got) != 1 || got[0] != agentHandle {
+		t.Fatalf("HasHandles = %v, %v", got, err)
+	}
+}

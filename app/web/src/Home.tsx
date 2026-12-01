@@ -44,7 +44,7 @@ export function Home({ me, refresh, onCall, onSetup, say }: {
   return (
     <>
       <Backdrop hue={hue} />
-      <main className="screen stagger">
+      <main className="screen stagger fit home">
         <div className="topbar">
           <span className="chip glass">
             <span className={`dot ${ready ? 'on' : ''}`} />

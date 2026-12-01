@@ -13,6 +13,7 @@ export type Relay = {
   message_count: number
   error: string
   status_at: string
+  known?: string[] // known agents (kinds) whose chat is on this Mac
 }
 export type Ringing = { id: string; agent: string; name: string; preview: string; at: string }
 export type CallRow = {

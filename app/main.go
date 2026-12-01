@@ -87,6 +87,7 @@ func main() {
 	mux.HandleFunc("GET /install.sh", a.installSh)
 	mux.HandleFunc("GET /download/{name}", serveRelay)
 	mux.HandleFunc("POST /api/relay/pair", a.relayPair)
+	mux.HandleFunc("GET /api/mac/{code}", a.macStatus)
 	mux.HandleFunc("GET /relay/ws", a.relayWS)
 
 	mux.HandleFunc("GET /icons/{name}", serveIcon)

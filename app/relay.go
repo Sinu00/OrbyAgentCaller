@@ -25,10 +25,11 @@ type relayMsg struct {
 	RequestID string `json:"request_id,omitempty"`
 
 	// server -> relay
-	AgentHandle string `json:"agent_handle,omitempty"`
-	AgentName   string `json:"agent_name,omitempty"`
-	WavB64      string `json:"wav_b64,omitempty"`
-	Code        string `json:"code,omitempty"` // find_agent: the setup code to look for ("" stops)
+	AgentHandle string   `json:"agent_handle,omitempty"`
+	AgentName   string   `json:"agent_name,omitempty"`
+	WavB64      string   `json:"wav_b64,omitempty"`
+	Code        string   `json:"code,omitempty"`    // find_agent: the setup code to look for ("" stops)
+	Handles     []string `json:"handles,omitempty"` // check_handles / handles_found: known agents' numbers
 
 	// both directions
 	Text *string `json:"text,omitempty"`
@@ -61,6 +62,7 @@ type relayStatus struct {
 	MessageCount   int       `json:"message_count"`
 	Error          string    `json:"error"`
 	StatusAt       time.Time `json:"status_at"`
+	Known          []string  `json:"known"` // known agents (kinds) whose chat is on this Mac
 }
 
 type relayConn struct {
@@ -80,7 +82,7 @@ func hashToken(t string) string {
 const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no 0/O/1/I
 
 func newPairCode() string {
-	b := make([]byte, 8)
+	b := make([]byte, 4) // short enough to type on a Mac; single use, 15 minutes, rate limited
 	for i := range b {
 		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(codeAlphabet))))
 		b[i] = codeAlphabet[n.Int64()]
@@ -97,10 +99,10 @@ func (a *api) pairCode(w http.ResponseWriter, r *http.Request, uid int64) {
 		errJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	base := a.publicURL
 	writeJSON(w, http.StatusOK, map[string]string{
 		"code":    code,
-		"command": "curl -fsSL " + base + "/install.sh | sh -s -- " + code,
+		"command": a.installCommand(code),
+		"mac_url": a.publicURL + "/mac",
 	})
 }
 
@@ -112,6 +114,10 @@ func (a *api) relayPair(w http.ResponseWriter, r *http.Request) {
 	}
 	if readJSON(r, &in) != nil || in.Code == "" {
 		errJSON(w, http.StatusBadRequest, "missing code")
+		return
+	}
+	if !a.allow(r) {
+		errJSON(w, http.StatusTooManyRequests, "Too many tries. Wait a few minutes.")
 		return
 	}
 	var uid int64
@@ -134,6 +140,9 @@ func (a *api) relayPair(w http.ResponseWriter, r *http.Request) {
 		close(old.out)
 		delete(a.relays, uid)
 	}
+	a.mu.Unlock()
+	a.mu.Lock()
+	a.linked[strings.ToUpper(strings.TrimSpace(in.Code))] = linked{uid: uid, at: time.Now()}
 	a.mu.Unlock()
 	log.Printf("user %d paired a relay (%s)", uid, in.Hostname)
 	a.changed(uid)
@@ -167,6 +176,7 @@ func (a *api) relayWS(w http.ResponseWriter, r *http.Request) {
 	log.Printf("relay for user %d connected", uid)
 	a.sendConfig(uid)
 	a.resumeFind(uid)
+	a.toRelay(uid, relayMsg{Type: "check_handles", Handles: knownHandleList()})
 	a.changed(uid)
 
 	defer func() {
@@ -261,6 +271,11 @@ func (a *api) fromRelay(uid int64, rc *relayConn, m relayMsg) {
 		a.incoming(uid, m)
 	case "agent_found":
 		a.agentFound(uid, m.Handle)
+	case "handles_found":
+		a.mu.Lock()
+		rc.status.Known = knownKinds(m.Handles)
+		a.mu.Unlock()
+		a.changed(uid)
 	}
 }
 

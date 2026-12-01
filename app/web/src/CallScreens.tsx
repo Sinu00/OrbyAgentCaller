@@ -79,7 +79,7 @@ export function Call({ kind, name, incomingId, audio, onDone }: {
   return (
     <>
       <Backdrop hue={hue} />
-      <main className="screen call-screen enter" style={{ '--agent-hue': hue } as CSSProperties}>
+      <main className="screen call-screen enter fit" style={{ '--agent-hue': hue } as CSSProperties}>
         <div className="call-head">
           <span className="mode-pill glass">{mode === 'fast' ? <><Bolt size={13} /> Fast</> : <><Waves size={13} /> Natural</>}</span>
           <h1 className="huge">{name}</h1>
@@ -147,7 +147,7 @@ export function Incoming({ ring, kind, onAnswer, onDecline }: { ring: Ringing; k
   return (
     <>
       <Backdrop hue={hue} />
-      <main className="screen call-screen enter" style={{ '--agent-hue': hue } as CSSProperties}>
+      <main className="screen call-screen enter fit" style={{ '--agent-hue': hue } as CSSProperties}>
         <div className="call-head">
           <h1 className="huge">{ring.name}</h1>
           <p className="status">calling you…</p>

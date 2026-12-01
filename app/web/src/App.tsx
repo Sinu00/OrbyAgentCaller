@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Call, Incoming } from './CallScreens'
 import { Home } from './Home'
 import { Landing } from './Landing'
+import { MacSetup } from './MacSetup'
 import { Onboarding } from './Onboarding'
 import { api, isStandalone, registerSW, unlockAudio, type Me } from './lib'
 import { Backdrop } from './ui'
@@ -14,10 +15,11 @@ type View =
 // The landing page lives at / (and /about); the app at /app. Home Screen icons
 // and old notification links opened /, so those go to the app.
 const params = new URLSearchParams(location.search)
-if (!location.pathname.startsWith('/app') && (isStandalone() || params.has('incoming'))) {
+if (!location.pathname.startsWith('/app') && location.pathname !== '/mac' && (isStandalone() || params.has('incoming'))) {
   history.replaceState(null, '', '/app' + location.search)
 }
-const LANDING = !location.pathname.startsWith('/app')
+const MAC = location.pathname === '/mac' // the Mac half of setup
+const LANDING = !location.pathname.startsWith('/app') && !MAC
 const FROM_LANDING = params.get('start') === '1' // "Try Orby" already said hello
 
 // One <audio> element for the agent's voice, unlocked by the tap that starts
@@ -82,6 +84,7 @@ export function App() {
     setView({ kind: 'call', incomingId })
   }
 
+  if (MAC) return <MacSetup />
   if (LANDING) return <Landing signedIn={!!me?.signed_in} />
   if (!me) return <Backdrop />
 

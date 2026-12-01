@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Character, type Mood } from './components/Character'
 import { Check, Copy } from './components/Icons'
 
-export const AGENTS = [
-  { kind: 'instinct', name: 'Instinct', blurb: 'The assistant you text on WhatsApp or iMessage', ready: true },
+export const AGENTS: { kind: string; name: string; blurb: string; ready: boolean; handle?: string }[] = [
+  { kind: 'instinct', name: 'Instinct', blurb: 'The assistant you text on WhatsApp or iMessage', ready: true, handle: '+16505056934' },
   { kind: 'dots', name: 'Dots', blurb: "OpenAI's agent on iMessage", ready: true },
   { kind: 'muse', name: 'Muse', blurb: "Meta's agent (WhatsApp, coming later)", ready: false },
   { kind: 'other', name: 'Another agent', blurb: 'Any agent that texts you on iMessage', ready: true },
@@ -121,7 +121,7 @@ export function Guide({ say, mood = 'idle', size = 190, agent = 'instinct' }: { 
       <button
         ref={ref}
         className={`guide-orb ${boops ? (boops % 2 ? 'boop-a' : 'boop-b') : ''}`}
-        style={{ '--gx': look?.x ?? 0, '--gy': look?.y ?? 0 } as CSSProperties}
+        style={{ '--gx': look?.x ?? 0, '--gy': look?.y ?? 0, '--gs': `${size}px` } as CSSProperties}
         onClick={boop}
         aria-label="Orby"
       >

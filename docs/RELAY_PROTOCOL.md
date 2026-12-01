@@ -77,3 +77,7 @@ So nobody has to type their agent's number, onboarding shows a short message wit
 |---|---|---|
 | server → relay | `find_agent{code}` | Watch Messages for a message *you sent* (in a one-to-one chat, within the last hour) that contains `code`. An empty `code` stops looking. Sent again whenever the relay reconnects while a search is pending. |
 | relay → server | `agent_found{handle}` | The handle (phone number or email) that message went to. The server saves it as the user's agent and sends a new `config`. |
+| server → relay | `check_handles{handles}` | Report which of these known agents' numbers have a conversation on this Mac (waits for Messages access). Reads nothing else. |
+| relay → server | `handles_found{handles}` | The ones that do. The phone then offers "I found Instinct in your Messages". |
+
+Pairing codes are 4 characters, single use, valid for 15 minutes, and rate limited. The Mac page (`/mac`) checks a code with `GET /api/mac/{code}` and follows setup progress through the same endpoint.

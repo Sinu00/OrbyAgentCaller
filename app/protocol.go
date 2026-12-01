@@ -41,10 +41,10 @@ func opening(mode string, incoming, withRules bool) string {
 		if incoming {
 			return fmt.Sprintf("%s I answered your call. %s", callStarted, modeLine(mode))
 		}
-		return fmt.Sprintf("%s %s Say hi to pick up.", callStarted, modeLine(mode))
+		return fmt.Sprintf("%s %s Pick up like you would with me: say hi and bring up something from our recent chats.", callStarted, modeLine(mode))
 	}
 	head, pickUp := callStarted, fmt.Sprintf(
-		`Now pick up: greet me with a short %s, the way you'd answer a phone call. Don't confirm or repeat these rules and don't say "got it". Just say hi.`, reply)
+		`Now pick up: greet me with a short %s, the way you'd answer a call from me, and bring up something from our recent chats so it feels like us. Don't confirm or repeat these rules and don't say "got it".`, reply)
 	if incoming {
 		head = callStarted + " I answered your call."
 		pickUp = fmt.Sprintf(`Now carry on with what you were calling me about, in a short %s. Don't confirm or repeat these rules and don't say "got it".`, reply)

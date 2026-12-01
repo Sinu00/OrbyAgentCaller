@@ -57,6 +57,12 @@ type serverMsg struct {
 	Text        string          `json:"text"`
 	WavB64      string          `json:"wav_b64"`
 	Code        string          `json:"code"`
+	Handles     []string        `json:"handles"`
+}
+
+type handlesFoundMsg struct {
+	Type    string   `json:"type"`
+	Handles []string `json:"handles"`
 }
 
 type agentFoundMsg struct {
@@ -225,6 +231,9 @@ func (c *Client) session(parent context.Context) (connected bool, err error) {
 			send(c.statusFrame())
 		case "status_request":
 			send(c.statusFrame())
+		case "check_handles":
+			wg.Add(1)
+			go func(hs []string) { defer wg.Done(); c.checkHandles(ctx, hs, send) }(m.Handles)
 		case "find_agent":
 			stopFind()
 			if m.Code != "" {
@@ -361,6 +370,24 @@ func (c *Client) statusLoop(ctx context.Context, configured <-chan struct{}, sen
 			access = st.MessagesAccess
 			send(st)
 			last = time.Now()
+		}
+	}
+}
+
+// checkHandles reports which known agents have a chat on this Mac, once
+// Messages can be read (it waits for Full Disk Access if needed).
+func (c *Client) checkHandles(ctx context.Context, handles []string, send func(any)) {
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
+	for {
+		if found, err := c.DB.HasHandles(handles); err == nil {
+			send(handlesFoundMsg{Type: "handles_found", Handles: found})
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
 		}
 	}
 }
