@@ -696,54 +696,9 @@ const HERO_STEPS = [
   ['Answer', 'The reply plays back in its own voice.'],
 ]
 
-// Headline fonts to compare: open the page with ?fonts to get a picker.
-const FONTS = [
-  ['instrument', 'Instrument Serif'],
-  ['fraunces', 'Fraunces'],
-  ['playfair', 'Playfair'],
-  ['dmserif', 'DM Serif'],
-  ['cormorant', 'Cormorant'],
-  ['bricolage', 'Bricolage'],
-  ['inter', 'Inter Tight'],
-]
-const FONT_CSS =
-  'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=Playfair+Display:ital,wght@0,500;1,500&family=DM+Serif+Display:ital@0;1&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,500&family=Inter+Tight:ital,wght@1,700&display=swap'
-
-function useHeadlineFont() {
-  // read once: the app tidies the address bar after the first render
-  const [picking] = useState(() => new URLSearchParams(location.search).has('fonts'))
-  const [font, setFont] = useState(() => new URLSearchParams(location.search).get('font') || 'instrument')
-  useEffect(() => {
-    if (!picking && font === 'instrument') return
-    const link = document.createElement('link')
-    link.rel = 'stylesheet'
-    link.href = FONT_CSS
-    document.head.appendChild(link)
-    return () => link.remove()
-  }, [picking, font])
-  const pick = (f: string) => {
-    setFont(f)
-    history.replaceState(null, '', `?fonts&font=${f}`)
-  }
-  return { font, picking, pick }
-}
-
-function FontPicker({ font, pick }: { font: string; pick: (f: string) => void }) {
-  return (
-    <div className="h-fontpick glass">
-      {FONTS.map(([id, name]) => (
-        <button key={id} className={id === font ? 'on' : ''} onClick={() => pick(id)}>
-          {name}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: string; onWhy: (e: React.MouseEvent) => void }) {
   const ref = useRef<HTMLElement>(null)
   const [step, setStep] = useState(0)
-  const { font, picking, pick } = useHeadlineFont()
 
   // the orb walks through a call: you speak → it's sent → it answers
   useEffect(() => {
@@ -775,8 +730,7 @@ function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: str
   return (
     <header className="h-hero" id="top" ref={ref}>
       <div className="h-copy">
-        {picking && <FontPicker font={font} pick={pick} />}
-        <h1 className="h-title" data-font={font} key={font}>
+        <h1 className="h-title">
           <span className="h-line"><SplitWords text="You already text your agent." /></span>
           <span className="h-line h-italic"><SplitWords text="Now call it." offset={5} accent /></span>
         </h1>

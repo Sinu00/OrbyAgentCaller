@@ -192,7 +192,8 @@ html.lenis, html.lenis body, html.lenis #root { height: auto; }
 /* ---- hero (centred: one line, the orb, cards around it) ------------------------------ */
 .h-hero { position: relative; max-width: 1280px; margin: 0 auto; padding: 150px var(--gut) 40px; --mx: 0; --my: 0; }
 .h-copy { position: relative; z-index: 3; max-width: 1180px; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: center; }
-.h-title { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: clamp(52px, 7.3vw, 116px); line-height: 0.92; letter-spacing: -0.03em; }
+.h-title { font-family: 'Bricolage Grotesque', var(--font); font-weight: 700; font-size: clamp(44px, 5.7vw, 92px); line-height: 0.95; letter-spacing: -0.05em; font-variation-settings: 'opsz' 96; }
+.h-title .h-italic { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-size: 1.12em; letter-spacing: -0.035em; line-height: 0.95; font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; }
 .h-line { display: block; text-wrap: balance; }
 .h-italic { font-style: italic; }
 .h-title .l-word-mask { padding: 0 0.07em 0.2em; margin: 0 -0.07em -0.2em; }
@@ -455,7 +456,7 @@ html.lenis, html.lenis body, html.lenis #root { height: auto; }
 
   /* hero */
   .h-hero { padding-top: 112px; }
-  .h-title { font-size: clamp(46px, 12.4vw, 64px); }
+  .h-title { font-size: clamp(40px, 11vw, 58px); }
   .h-sub { margin-top: 22px !important; font-size: 16.5px; }
   .h-ctas { margin-top: 26px; width: 100%; flex-direction: column; }
   .h-step { display: none; }
@@ -537,24 +538,4 @@ html.lenis, html.lenis body, html.lenis #root { height: auto; }
   [data-reveal] { opacity: 1; transform: none; filter: none; }
   .l-word { opacity: 1; transform: none; filter: none; }
   .l-strip-track { animation: none; }
-}
-
-/* ---- headline font trials (?fonts) ---------------------------------------------------- */
-.h-fontpick {
-  position: fixed; z-index: 60; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100vw - 24px);
-  display: flex; gap: 4px; padding: 5px; border-radius: 999px; overflow-x: auto; scrollbar-width: none;
-  background: rgba(40, 20, 15, .8);
-}
-.h-fontpick button { flex: none; height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-.h-fontpick button.on { background: var(--cream); color: var(--cream-ink); }
-.h-title[data-font="fraunces"] { font-family: 'Fraunces', serif; font-variation-settings: 'SOFT' 100, 'WONK' 1; letter-spacing: -0.035em; font-size: clamp(48px, 6.8vw, 108px); }
-.h-title[data-font="playfair"] { font-family: 'Playfair Display', serif; font-weight: 500; letter-spacing: -0.03em; font-size: clamp(46px, 6.4vw, 104px); }
-.h-title[data-font="dmserif"] { font-family: 'DM Serif Display', serif; letter-spacing: -0.025em; font-size: clamp(46px, 6.6vw, 106px); }
-.h-title[data-font="cormorant"] { font-family: 'Cormorant Garamond', serif; font-weight: 500; letter-spacing: -0.02em; font-size: clamp(56px, 8vw, 128px); line-height: 0.88; }
-.h-title[data-font="bricolage"] { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; letter-spacing: -0.05em; font-size: clamp(44px, 6.2vw, 98px); }
-.h-title[data-font="bricolage"] .h-italic { font-style: normal; font-weight: 500; }
-.h-title[data-font="inter"] { font-family: 'Inter Tight', sans-serif; font-weight: 700; letter-spacing: -0.055em; font-size: clamp(44px, 6.2vw, 96px); }
-@media (max-width: 760px) {
-  .h-title[data-font] { font-size: clamp(42px, 11.2vw, 60px); }
-  .h-title[data-font="instrument"], .h-title[data-font="cormorant"] { font-size: clamp(46px, 12.4vw, 66px); }
 }
