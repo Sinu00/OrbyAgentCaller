@@ -5,7 +5,7 @@
 # Repo setup (once):
 #   gh secret set CRAFTIT_TOKEN --body "<deploy token>"
 #   gh variable set CRAFTIT_URL --body "https://craftit.here"
-#   gh variable set CRAFTIT_PROJECT --body "agent-call"
+#   gh variable set CRAFTIT_PROJECT --body "orby"
 #   gh variable set CRAFTIT_ARCH --body "arm64"
 name: Deploy to CraftIt
 

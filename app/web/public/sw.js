@@ -15,14 +15,14 @@ self.addEventListener('push', (event) => {
       requireInteraction: true,
       icon: '/icons/192.png',
       badge: '/icons/192.png',
-      data: { url: data.url || '/' },
+      data: { url: data.url || '/app' },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/'
+  const url = (event.notification.data && event.notification.data.url) || '/app'
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
       for (const w of wins) {

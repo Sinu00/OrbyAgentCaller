@@ -12,7 +12,7 @@ const GITHUB = 'https://github.com/Sinu00/agent-call'
 const LINKEDIN = 'https://www.linkedin.com/in/muhammedsinanms'
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function Landing({ signedIn, onStart }: { signedIn: boolean; onStart: () => void }) {
+export function Landing({ signedIn }: { signedIn: boolean }) {
   const root = useRef<HTMLDivElement>(null)
   const lenis = useRef<Lenis | null>(null)
   const [scrolled, setScrolled] = useState(false)
@@ -62,7 +62,7 @@ export function Landing({ signedIn, onStart }: { signedIn: boolean; onStart: () 
     else el.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const start = signedIn ? () => (location.href = '/') : onStart
+  const start = () => (location.href = signedIn ? '/app' : '/app?start=1')
   const startLabel = signedIn ? 'Open Orby' : 'Try Orby'
 
   return (

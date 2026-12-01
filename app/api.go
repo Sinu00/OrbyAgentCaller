@@ -278,7 +278,7 @@ func (a *api) testPush(w http.ResponseWriter, r *http.Request, uid int64) {
 	n := a.push.sendTo(uid, map[string]any{
 		"title": "You're all set",
 		"body":  "When your agent calls you, it shows up like this.",
-		"url":   "/",
+		"url":   "/app",
 		"tag":   "test",
 	})
 	writeJSON(w, http.StatusOK, map[string]int{"sent": n})

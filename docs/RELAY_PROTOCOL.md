@@ -9,8 +9,8 @@ phone ⇄ Orby app (CraftIt, Go) ⇄ relay on the user's Mac ⇄ Messages.app �
 ## Pairing
 
 1. The signed-in user's onboarding screen shows a one-line command containing a short **pair code** (8 chars, valid 15 minutes, single use):
-   `curl -fsSL https://agent-call.craftit.here/install.sh | sh -s -- <CODE>`
-2. `install.sh` downloads the right relay binary to `~/.agent-call/agent-call-relay` and runs `agent-call-relay setup <CODE> --server https://agent-call.craftit.here`.
+   `curl -fsSL https://orby.craftit.here/install.sh | sh -s -- <CODE>`
+2. `install.sh` downloads the right relay binary to `~/.agent-call/agent-call-relay` and runs `agent-call-relay setup <CODE> --server https://orby.craftit.here`.
 3. `setup` calls `POST {server}/api/relay/pair` with JSON `{"code":"<CODE>","hostname":"<mac name>"}`. Response `200 {"token":"<relay token>"}`. Errors: `400/404 {"error":"..."}` (show it, exit 1).
 4. The relay stores `{"server":..., "token":...}` in `~/.agent-call/config.json` (mode 0600).
 

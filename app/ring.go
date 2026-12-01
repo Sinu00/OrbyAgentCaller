@@ -91,7 +91,7 @@ func (a *api) ring(uid int64, m relayMsg) {
 	go a.push.sendTo(uid, map[string]any{
 		"title": "📞 " + ag.Name + " is calling",
 		"body":  firstNonEmpty(preview, "Tap to answer"),
-		"url":   "/?incoming=" + rg.ID,
+		"url":   "/app?incoming=" + rg.ID,
 		"tag":   "incoming-call",
 	})
 	time.Sleep(ringFor)

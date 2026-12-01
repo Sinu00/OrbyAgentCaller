@@ -2,6 +2,8 @@
 
 **Phone calls with the AI agents you text.** I talk to my agent (Instinct) in a chat, with texts and voice notes. I wanted to just call it, in my own language, and have it ring me back, so I built a call app on top of the chat itself. Tap **Call Instinct** and talk out loud, or let it ring your phone when it has something to tell you. It works with any agent that texts you on iMessage.
 
+**Try it:** [orby.craftit.here](https://orby.craftit.here) (the app itself is at `/app`).
+
 ```
  your phone ──── turns (audio) ───▶ Orby app (Go, CraftIt) ──── iMessage jobs ───▶ relay on your Mac ──▶ Messages ──▶ agent
             ◀── replies, live ────                                 ◀── agent's replies ──                  ◀──          ◀──
@@ -22,7 +24,7 @@ The agents have no calling API, so their own chat is the pipe. Your phone record
 
 | Folder | What | Runs |
 |---|---|---|
-| `app/` | Go + SQLite server with the React (Vite) phone app embedded. A landing page for visitors (`Landing.tsx`, also at `/about`), Google sign-in, onboarding, the call engine (`calls.go`), ringing and Web Push (`ring.go`, `push.go`), the relay hub (`relay.go`), Fast-mode transcription (`deepgram.go`), and the install script that serves the relay. | [CraftIt](https://craftit.here), deployed from GitHub Actions on every push to `main` |
+| `app/` | Go + SQLite server with the React (Vite) phone app embedded. A landing page at `/` (`Landing.tsx`), the app at `/app`, Google sign-in, onboarding, the call engine (`calls.go`), ringing and Web Push (`ring.go`, `push.go`), the relay hub (`relay.go`), Fast-mode transcription (`deepgram.go`), and the install script that serves the relay. | [CraftIt](https://craftit.here), deployed from GitHub Actions on every push to `main` |
 | `relay/` | The Mac relay, in Go: reads the agent's conversation from `~/Library/Messages/chat.db` (read-only), sends texts and voice notes through Messages with AppleScript, converts audio with macOS's built-in `afconvert`. Installed as a LaunchAgent. | Your Mac |
 | `docs/RELAY_PROTOCOL.md` | The contract between the two. | |
 

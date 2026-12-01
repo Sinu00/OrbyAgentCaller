@@ -11,6 +11,15 @@ type View =
   | { kind: 'setup'; step: 'agent' | 'mac' }
   | { kind: 'call'; incomingId?: string }
 
+// The landing page lives at / (and /about); the app at /app. Home Screen icons
+// and old notification links opened /, so those go to the app.
+const params = new URLSearchParams(location.search)
+if (!location.pathname.startsWith('/app') && (isStandalone() || params.has('incoming'))) {
+  history.replaceState(null, '', '/app' + location.search)
+}
+const LANDING = !location.pathname.startsWith('/app')
+const FROM_LANDING = params.get('start') === '1' // "Try Orby" already said hello
+
 // One <audio> element for the agent's voice, unlocked by the tap that starts
 // a call (iOS only plays sound that a tap allowed).
 const voice = typeof document !== 'undefined' ? document.createElement('audio') : (null as unknown as HTMLAudioElement)
@@ -24,9 +33,6 @@ export function App() {
   const [me, setMe] = useState<Me | null>(null)
   const [view, setView] = useState<View>({ kind: 'app' })
   const [toast, setToast] = useState('')
-  // Visitors in a browser see the landing page first; /about always shows it.
-  const [started, setStarted] = useState(false)
-  const aboutPage = location.pathname === '/about'
   const viewRef = useRef(view)
   viewRef.current = view
 
@@ -50,7 +56,7 @@ export function App() {
 
   // live updates while signed in
   useEffect(() => {
-    if (!me?.signed_in) return
+    if (LANDING || !me?.signed_in) return
     const es = new EventSource('/api/events')
     es.addEventListener('changed', () => refresh())
     const onVisible = () => document.visibilityState === 'visible' && refresh()
@@ -65,7 +71,7 @@ export function App() {
   useEffect(() => {
     const onMsg = (e: MessageEvent) => e.data?.type === 'open' && refresh()
     navigator.serviceWorker?.addEventListener('message', onMsg)
-    if (location.search) history.replaceState(null, '', '/')
+    if (location.search) history.replaceState(null, '', location.pathname)
     return () => navigator.serviceWorker?.removeEventListener('message', onMsg)
   }, [refresh])
 
@@ -76,20 +82,8 @@ export function App() {
     setView({ kind: 'call', incomingId })
   }
 
+  if (LANDING) return <Landing signedIn={!!me?.signed_in} />
   if (!me) return <Backdrop />
-
-  if (aboutPage || (!me.signed_in && !isStandalone() && !started)) {
-    return (
-      <Landing
-        signedIn={!!me.signed_in}
-        onStart={() => {
-          if (aboutPage) history.replaceState(null, '', '/')
-          setStarted(true)
-          window.scrollTo(0, 0)
-        }}
-      />
-    )
-  }
 
   const inCall = view.kind === 'call'
   let screen
@@ -101,7 +95,7 @@ export function App() {
         refresh={refresh}
         say={say}
         startAt={view.kind === 'setup' ? view.step : undefined}
-        skipWelcome={started}
+        skipWelcome={FROM_LANDING}
         onFinish={(callNow) => {
           setView({ kind: 'app' })
           if (callNow) startCall()

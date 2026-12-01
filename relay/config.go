@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 )
 
-const defaultServer = "https://agent-call.craftit.here"
+const defaultServer = "https://orby.craftit.here"
 
 // Config is what `setup` stores in ~/.agent-call/config.json.
 type Config struct {

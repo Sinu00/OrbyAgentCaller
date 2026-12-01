@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -48,7 +49,7 @@ func main() {
 	db.Exec(`UPDATE calls SET status = 'failed' WHERE status = 'connecting'`)
 	db.Exec(`UPDATE calls SET status = 'ended', ended_at = COALESCE(ended_at, connected_at) WHERE status = 'connected'`)
 
-	publicURL := env("PUBLIC_URL", "https://agent-call.craftit.here")
+	publicURL := env("PUBLIC_URL", "https://orby.craftit.here")
 	push, err := newPusher(db, publicURL)
 	if err != nil {
 		log.Fatal(err)
@@ -91,7 +92,7 @@ func main() {
 	mux.Handle("/", frontend(webDist))
 
 	// 127.0.0.1 only: CraftIt's proxy is the public entry point.
-	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: redirectTo(os.Getenv("REDIRECT_TO"), mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		log.Printf("listening on http://%s", srv.Addr)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
@@ -107,6 +108,22 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	srv.Shutdown(shutdownCtx)
+}
+
+// redirectTo sends every request on to another address (the app moved there),
+// keeping the path. The health check still answers here. Off when to is "".
+func redirectTo(to string, next http.Handler) http.Handler {
+	if to == "" {
+		return next
+	}
+	to = strings.TrimSuffix(to, "/")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		http.Redirect(w, r, to+r.URL.RequestURI(), http.StatusPermanentRedirect)
+	})
 }
 
 func env(key, fallback string) string {

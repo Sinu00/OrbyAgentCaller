@@ -77,7 +77,7 @@ func (a *api) authCallback(w http.ResponseWriter, r *http.Request) {
 	who, err := finishSignIn(w, r)
 	if err != nil {
 		log.Printf("sign-in failed: %v", err)
-		http.Redirect(w, r, "/?signin_error="+url.QueryEscape(err.Error()), http.StatusFound)
+		http.Redirect(w, r, "/app?signin_error="+url.QueryEscape(err.Error()), http.StatusFound)
 		return
 	}
 	var id int64
@@ -94,7 +94,7 @@ func (a *api) authCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setSession(w, r, token, 400*24*3600)
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/app", http.StatusFound)
 }
 
 // devSignIn signs in a fake user, only when DEV_LOGIN=1 (local development).
@@ -108,7 +108,7 @@ func (a *api) devSignIn(w http.ResponseWriter, r *http.Request) {
 	token := randID(32)
 	a.db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, id)
 	setSession(w, r, token, 3600)
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/app", http.StatusFound)
 }
 
 func (a *api) signOut(w http.ResponseWriter, r *http.Request) {
