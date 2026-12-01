@@ -1,6 +1,6 @@
 {
-  "name": "Agent Call",
-  "short_name": "Agent Call",
+  "name": "Orby",
+  "short_name": "Orby",
   "description": "Call the AI agents you text.",
   "start_url": "/",
   "scope": "/",

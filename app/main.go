@@ -1,4 +1,4 @@
-// Command app is Agent Call: a phone web app for voice calls with the AI agents
+// Command app is Orby: a phone web app for voice calls with the AI agents
 // people text (Instinct, Dots...). It runs the calls, talks to each user's Mac
 // relay (which sends and reads their iMessages), and rings their phone when
 // their agent reaches out.

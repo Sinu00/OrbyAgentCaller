@@ -14,17 +14,17 @@ import (
 var relayBin embed.FS
 
 const installScript = `#!/bin/sh
-# Agent Call: installs the small relay that lets your calls reach your agent
+# Orby: installs the small relay that lets your calls reach your agent
 # through Messages on this Mac. https://github.com/Sinu00/agent-call
 set -e
 CODE="$1"
 SERVER="{{SERVER}}"
 if [ -z "$CODE" ]; then
-  echo "Run the command from the Agent Call app: it includes your one-time code."
+  echo "Run the command from the Orby app: it includes your one-time code."
   exit 1
 fi
 if [ "$(uname -s)" != "Darwin" ]; then
-  echo "The Agent Call relay runs on a Mac (it needs the Messages app)."
+  echo "The Orby relay runs on a Mac (it needs the Messages app)."
   exit 1
 fi
 case "$(uname -m)" in
@@ -34,7 +34,7 @@ case "$(uname -m)" in
 esac
 DIR="$HOME/.agent-call"
 mkdir -p "$DIR"
-echo "→ Downloading the Agent Call relay..."
+echo "→ Downloading the Orby relay..."
 curl -fsSL "$SERVER/download/agent-call-relay-darwin-$ARCH" -o "$DIR/agent-call-relay.new"
 chmod +x "$DIR/agent-call-relay.new"
 mv "$DIR/agent-call-relay.new" "$DIR/agent-call-relay"

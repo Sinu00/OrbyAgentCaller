@@ -1,4 +1,4 @@
-// Command agent-call-relay bridges the Agent Call web app to iMessage on the
+// Command agent-call-relay bridges the Orby web app to iMessage on the
 // user's Mac. See docs/RELAY_PROTOCOL.md.
 package main
 
@@ -22,7 +22,7 @@ import (
 
 var version = "dev"
 
-const usage = `agent-call-relay connects the Agent Call app to Messages on this Mac.
+const usage = `agent-call-relay connects the Orby app to Messages on this Mac.
 
 Usage:
   agent-call-relay setup <CODE> [--server URL]   pair this Mac and start the background relay
@@ -88,7 +88,7 @@ func cmdRun() int {
 	logger := log.New(os.Stdout, "", log.LstdFlags)
 	cfg, err := loadConfig()
 	if err != nil {
-		logger.Printf("not set up (%v). Run the install command from the Agent Call app.", err)
+		logger.Printf("not set up (%v). Run the install command from the Orby app.", err)
 		return 1
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -172,14 +172,14 @@ func cmdSetup(args []string) int {
 	}
 	server = strings.TrimRight(server, "/")
 
-	fmt.Printf("Agent Call relay %s\n\n", version)
+	fmt.Printf("Orby relay %s\n\n", version)
 	host := hostname()
 	token, err := pair(server, code, host)
 	if err != nil {
 		fmt.Printf("✗ Pairing failed: %v\n", err)
 		return 1
 	}
-	fmt.Printf("✓ Paired this Mac (%s) with your Agent Call account\n", host)
+	fmt.Printf("✓ Paired this Mac (%s) with your Orby account\n", host)
 
 	if err := saveConfig(Config{Server: server, Token: token}); err != nil {
 		fmt.Printf("✗ Couldn't save settings: %v\n", err)
@@ -197,12 +197,12 @@ func cmdSetup(args []string) int {
 
 	if waitForAccess(bin, start) {
 		fmt.Println("✓ The relay can read Messages")
-		fmt.Println("\nAll set. Go back to the Agent Call app.")
+		fmt.Println("\nAll set. Go back to the Orby app.")
 		fmt.Println("The first message the relay sends makes macOS ask to let it control Messages: click OK.")
 		return 0
 	}
 	fmt.Println("\n! The relay still can't read Messages.")
-	fmt.Println("  Add ~/.agent-call/agent-call-relay under Full Disk Access; the Agent Call app shows when it works.")
+	fmt.Println("  Add ~/.agent-call/agent-call-relay under Full Disk Access; the Orby app shows when it works.")
 	return 0
 }
 
@@ -281,7 +281,7 @@ func mark(ok bool) string {
 }
 
 func cmdStatus() int {
-	fmt.Printf("Agent Call relay %s (%s)\n\n", version, executablePath())
+	fmt.Printf("Orby relay %s (%s)\n\n", version, executablePath())
 	cfg, err := loadConfig()
 	if err != nil {
 		fmt.Printf("✗ Not set up: %v\n", err)

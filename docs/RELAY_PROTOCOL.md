@@ -1,9 +1,9 @@
 # Relay protocol (v1)
 
-The **relay** is a small Go program that runs on the user's Mac. Its only job is iMessage: send what the app asks it to send to the user's agent (Instinct, Dots…), and report what the agent sends back. Everything else (calls, turns, transcription, ringing) happens in the Agent Call app on CraftIt.
+The **relay** is a small Go program that runs on the user's Mac. Its only job is iMessage: send what the app asks it to send to the user's agent (Instinct, Dots…), and report what the agent sends back. Everything else (calls, turns, transcription, ringing) happens in the Orby app on CraftIt.
 
 ```
-phone ⇄ Agent Call app (CraftIt, Go) ⇄ relay on the user's Mac ⇄ Messages.app ⇄ agent
+phone ⇄ Orby app (CraftIt, Go) ⇄ relay on the user's Mac ⇄ Messages.app ⇄ agent
 ```
 
 ## Pairing

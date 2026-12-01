@@ -21,7 +21,7 @@ var ErrRevoked = errors.New("relay token revoked")
 
 const revokedMessage = "This relay was disconnected from your account. Run the install command again."
 
-// Client keeps one websocket connection to the Agent Call server alive and
+// Client keeps one websocket connection to the Orby server alive and
 // bridges it to Messages.
 type Client struct {
 	Server   string

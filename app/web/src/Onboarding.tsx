@@ -92,12 +92,12 @@ function Install({ next }: { next: () => void }) {
     <div className="onb-body stagger">
       <div>
         <h1 className="title">Put it on your Home Screen</h1>
-        <p className="sub lead">So your agent can ring you like a real call, Agent Call needs to live on your Home Screen. It takes ten seconds.</p>
+        <p className="sub lead">So your agent can ring you like a real call, Orby needs to live on your Home Screen. It takes ten seconds.</p>
       </div>
       <ol className="steps glass">
         <li><span className="num">1</span><span>Tap <b>Share</b> <Share size={18} /> at the bottom of Safari</span></li>
         <li><span className="num">2</span><span>Scroll and tap <b>Add to Home Screen</b></span></li>
-        <li><span className="num">3</span><span>Open <b>Agent Call</b> from your Home Screen and continue there</span></li>
+        <li><span className="num">3</span><span>Open <b>Orby</b> from your Home Screen and continue there</span></li>
       </ol>
       <button className="link-btn" onClick={next}>
         Continue in the browser instead
@@ -313,7 +313,7 @@ function Notify({ me, next, say }: { me: Me; next: () => void; say: (m: string) 
       {canInstall ? (
         <div className="glass panel">
           <p className="hint">
-            On iPhone this needs Agent Call on your Home Screen: tap <b>Share</b> <Share size={16} />, then <b>Add to Home Screen</b>, and open it from there.
+            On iPhone this needs Orby on your Home Screen: tap <b>Share</b> <Share size={16} />, then <b>Add to Home Screen</b>, and open it from there.
           </p>
         </div>
       ) : !pushSupported() ? (

@@ -1,4 +1,4 @@
-# Agent Call: the web app
+# Orby: the web app
 
 Go + SQLite server with the React (Vite) phone app embedded, deployed to CraftIt. See the [project README](../README.md) for how it fits with the Mac bridge.
 

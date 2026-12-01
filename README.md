@@ -1,9 +1,9 @@
-# Agent Call
+# Orby
 
 **Phone calls with the AI agents you text.** I talk to my agent (Instinct) in a chat, with texts and voice notes. I wanted to just call it, in my own language, and have it ring me back, so I built a call app on top of the chat itself. Tap **Call Instinct** and talk out loud, or let it ring your phone when it has something to tell you. It works with any agent that texts you on iMessage.
 
 ```
- your phone ──── turns (audio) ───▶ Agent Call app (Go, CraftIt) ──── iMessage jobs ───▶ relay on your Mac ──▶ Messages ──▶ agent
+ your phone ──── turns (audio) ───▶ Orby app (Go, CraftIt) ──── iMessage jobs ───▶ relay on your Mac ──▶ Messages ──▶ agent
             ◀── replies, live ────                                 ◀── agent's replies ──                  ◀──          ◀──
 ```
 
