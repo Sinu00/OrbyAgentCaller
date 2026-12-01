@@ -1,5 +1,5 @@
 import Lenis from 'lenis'
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Character, type Mood } from './components/Character'
 import { ArrowRight, Bell, Bolt, Clock, Laptop, Message, Mic, MicOff, Phone, PhoneDown, Waves } from './components/Icons'
 import { Backdrop } from './ui'
@@ -731,7 +731,7 @@ function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: str
     <header className="h-hero" id="top" ref={ref}>
       <div className="h-copy">
         <h1 className="h-title">
-          <span className="h-line"><SplitWords text="You already text your agent." /></span>
+          <span className="h-line"><SplitWords text="You already text" /> <AgentName /></span>
           <span className="h-line h-italic"><SplitWords text="Now call it." offset={5} accent /></span>
         </h1>
         <p className="h-sub l-fade" style={{ '--d': '560ms' } as CSSProperties}>
@@ -829,6 +829,41 @@ function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: str
         </div>
       </div>
     </header>
+  )
+}
+
+// "your agent" rolls through the agents people actually text.
+const NAMES = ['your agent', 'Instinct', 'Dots', 'Muse']
+
+function AgentName() {
+  const box = useRef<HTMLSpanElement>(null)
+  const [at, setAt] = useState(0)
+  const [width, setWidth] = useState<number>()
+  useEffect(() => {
+    if (reduced()) return
+    const t = window.setInterval(() => setAt((i) => (i + 1) % NAMES.length), 2400)
+    return () => clearInterval(t)
+  }, [])
+  // the line resizes to fit each name, so the headline stays centred
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = box.current?.children[at] as HTMLElement | undefined
+      if (el) setWidth(el.offsetWidth)
+    }
+    measure()
+    document.fonts?.ready.then(measure)
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [at])
+  const prev = (at - 1 + NAMES.length) % NAMES.length
+  return (
+    <span className="h-rot" ref={box} style={{ width }}>
+      {NAMES.map((n, i) => (
+        <span key={n} className={`h-rot-w ${i === at ? 'on' : i === prev ? 'out' : ''}`} aria-hidden={i !== at}>
+          {n}.
+        </span>
+      ))}
+    </span>
   )
 }
 
