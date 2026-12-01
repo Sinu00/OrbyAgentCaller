@@ -1,7 +1,7 @@
 import Lenis from 'lenis'
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Character, lookFor, type Mood } from './components/Character'
-import { ArrowRight, Bell, Bolt, Laptop, Message, Mic, Phone, PhoneDown, Waves } from './components/Icons'
+import { Character, type Mood } from './components/Character'
+import { ArrowRight, Bell, Bolt, Clock, Laptop, Message, Mic, MicOff, Phone, PhoneDown, Waves } from './components/Icons'
 import { Backdrop } from './ui'
 import './landing.css'
 
@@ -95,16 +95,20 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <section className="l-strip" data-reveal>
         <span className="l-strip-label">Works with the agent you already text</span>
         <div className="l-strip-row">
-          {[
-            ['instinct', 'Instinct'],
-            ['dots', 'Dots'],
-            ['muse', 'Muse · soon'],
-            ['other', 'Any agent on iMessage'],
-          ].map(([k, n]) => (
-            <span key={k} className="l-agent glass">
-              <Character agent={k} mood="idle" size={30} /> {n}
-            </span>
-          ))}
+          <div className="l-strip-track">
+          {[0, 1].map((copy) =>
+            [
+              ['instinct', 'Instinct'],
+              ['dots', 'Dots'],
+              ['muse', 'Muse · soon'],
+              ['other', 'Any agent on iMessage'],
+            ].map(([k, n]) => (
+              <span key={copy + k} className={`l-agent glass ${copy ? 'dup' : ''}`} aria-hidden={copy ? true : undefined}>
+                <Character agent={k} mood="idle" size={30} /> {n}
+              </span>
+            )),
+          )}
+          </div>
         </div>
       </section>
 
@@ -122,7 +126,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
           <span className="l-kicker">How it works</span>
           <h2 className="l-h2">No new AI. Just a phone line to the one you have.</h2>
         </div>
-        <div className="l-cards">
+        <Swipe className="l-cards">
           <Card n="01" title="You talk" body="Tap call and speak like you would to a friend. Orby notices when you stop." d={0}>
             <Bars />
           </Card>
@@ -134,26 +138,21 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
               <Character agent="instinct" mood="speaking" size={118} />
             </div>
           </Card>
-        </div>
+        </Swipe>
         <Flow />
       </section>
 
       {/* ---------- it calls you ---------- */}
-      <section className="l-section l-split" id="calls">
-        <div className="l-split-copy" data-reveal>
+      <section className="l-section r-sec" id="calls">
+        <RingDemo>
           <span className="l-kicker">Calls go both ways</span>
           <h2 className="l-h2">Your agent can ring you.</h2>
-          <p className="l-p">
-            When your agent has something for you, like a reminder or something urgent, your phone rings like a real call. Pick up and it tells you.
-          </p>
-          <ul className="l-ticks">
-            <li><Tick /> A message that starts with 📞 always rings</li>
-            <li><Tick /> Stays quiet while you're already chatting</li>
-            <li><Tick /> Missed it? It shows up in your recent calls</li>
-          </ul>
-        </div>
-        <div className="l-split-demo" data-reveal>
-          <LockDemo />
+          <p className="l-p">When it has something for you, your phone rings like a real call. Here's how that goes.</p>
+        </RingDemo>
+        <div className="r-rules" data-reveal>
+          <span className="r-rule glass"><span className="r-emoji">📞</span> A message that starts with 📞 always rings</span>
+          <span className="r-rule glass"><Bell size={15} /> Quiet while you're already chatting</span>
+          <span className="r-rule glass"><Clock size={15} /> Missed calls stay in your history</span>
         </div>
       </section>
 
@@ -163,7 +162,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
           <span className="l-kicker">Two ways to talk</span>
           <h2 className="l-h2">Pick natural or pick fast.</h2>
         </div>
-        <div className="l-modes">
+        <Swipe className="l-modes">
           <div className="l-mode glass" data-reveal>
             <div className="l-mode-top">
               <span className="l-mode-ico"><Waves size={24} /></span>
@@ -182,7 +181,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
             <p>Your words are turned into text, and your phone reads the reply aloud. About twice as quick, great for quick questions.</p>
             <Typing />
           </div>
-        </div>
+        </Swipe>
       </section>
 
       {/* ---------- open source ---------- */}
@@ -315,52 +314,234 @@ function ScrollWords({ text }: { text: string }) {
   )
 }
 
-// ---- lock screen: the agent calls you ---------------------------------------------------
 
-function LockDemo() {
+// ---- calls go both ways: an iPhone that walks through being called ---------------------
+
+const RING = [
+  { title: 'It has something to tell you', body: 'Your agent texts you like it always does. Starting a message with 📞 means “call me”.', ms: 3600 },
+  { title: 'Your phone rings', body: 'Orby puts “Instinct is calling” on your lock screen, with sound, even when the app is closed.', ms: 3000 },
+  { title: 'You pick up', body: 'Tap it and Orby opens on the call. Answer, or decline and find it in your history later.', ms: 3000 },
+  { title: 'It tells you, out loud', body: "Your agent says it in its own voice. Talk back and it's a normal call.", ms: 5200 },
+]
+const SAYS = "It's 7! Time to call your mom. Want me to remind you again tomorrow?"
+
+function RingDemo({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [stage, setStage] = useState(0) // 0 lock, 1 banner, 2 ringing, 3 answered
+  const [step, setStep] = useState(0)
+  const [t, setT] = useState(0)
   const [visible, setVisible] = useState(false)
+
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.3 })
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.25 })
     if (ref.current) io.observe(ref.current)
     return () => io.disconnect()
   }, [])
   useEffect(() => {
-    if (!visible) return
-    const ms = [1400, 1900, 3200, 2600][stage]
-    const t = window.setTimeout(() => setStage((s) => (s + 1) % 4), ms)
-    return () => clearTimeout(t)
-  }, [stage, visible])
+    if (!visible || reduced()) return
+    const id = window.setInterval(() => setT((x) => x + 100), 100)
+    return () => clearInterval(id)
+  }, [visible])
+  useEffect(() => {
+    if (t >= RING[step].ms) {
+      setStep((s) => (s + 1) % RING.length)
+      setT(0)
+    }
+  }, [t, step])
+  const go = (i: number) => {
+    setStep(i)
+    setT(0)
+  }
+
+  // what the phone shows at this moment
+  const msgIn = step > 0 || t >= 1300
+  const orbyIn = step > 1 || (step === 1 && t >= 250)
+  const screen = step < 2 || (step === 2 && t < 650) ? 'lock' : step === 2 ? 'incoming' : 'call'
+  const tap = step === 2 && t < 650 ? 'notif' : step === 2 && t >= 2000 && t < 2700 ? 'answer' : ''
+  const words = SAYS.split(' ')
+  const shown = step === 3 ? Math.max(0, Math.min(words.length, Math.floor((t - 500) / 170))) : 0
+  const secs = step === 3 ? Math.floor(t / 1000) : 0
+
   return (
-    <div className="l-phone lock" ref={ref}>
-      <div className={`l-phone-screen stage-${stage}`} style={{ '--agent-hue': lookFor('instinct').hue } as CSSProperties}>
-        <div className="l-island" />
-        <div className="l-lock">
-          <small>Tuesday, 2 December</small>
-          <b>{stage === 0 ? '6:59' : '7:00'}</b>
+    <div className="r-grid" ref={ref}>
+      <div className="r-copy" data-reveal>{children}</div>
+
+      <div className="r-phone" data-reveal>
+        <div className={`r-waves ${step === 1 ? 'on' : ''}`} aria-hidden><i /><i /><i /></div>
+        <div className={`r-shake ${step === 1 ? 'ringing' : ''}`}>
+          <Device clock={screen === 'lock' ? '' : screen === 'call' ? `0:${String(secs).padStart(2, '0')}` : '7:00'} inCall={screen === 'call'}>
+            {/* lock screen */}
+            <div className={`scr lock ${screen === 'lock' ? 'show' : ''}`}>
+              <div className="lk-top">
+                <LockGlyph />
+                <span className="lk-date">Tuesday 2 December</span>
+                <span className="lk-time">{step === 0 && t < 1100 ? '6:59' : '7:00'}</span>
+              </div>
+              <div className="lk-notifs">
+                <Notif show={orbyIn} icon="orby" title="Instinct is calling" body="📞 Tap to answer" time="now" tapped={tap === 'notif'} />
+                <Notif show={msgIn} icon="msg" title="Instinct" body="📞 It's 7. Time to call your mom." time="now" />
+              </div>
+              <div className="lk-bottom">
+                <span><TorchGlyph /></span>
+                <span><CameraGlyph /></span>
+              </div>
+            </div>
+
+            {/* Orby: incoming */}
+            <div className={`scr app ${screen === 'incoming' ? 'show' : ''}`}>
+              <div className="ap-head">
+                <b>Instinct</b>
+                <small>calling you…</small>
+              </div>
+              <div className="ap-orb">
+                <span className="ap-halo" />
+                <Character agent="instinct" mood="ringing" size={140} />
+              </div>
+              <div className="ap-cap">
+                <small>Instinct says</small>
+                It's 7. Time to call your mom.
+              </div>
+              <div className="ap-btns">
+                <span><i className="end"><PhoneDown size={24} /></i>Decline</span>
+                <span>
+                  <i className="ans"><Phone size={24} />{tap === 'answer' && <em className="tap" />}</i>
+                  Answer
+                </span>
+              </div>
+            </div>
+
+            {/* Orby: on the call */}
+            <div className={`scr app ${screen === 'call' ? 'show' : ''}`}>
+              <div className="ap-head">
+                <span className="ap-pill"><Waves size={10} /> Natural</span>
+                <b>Instinct</b>
+                <small>0:{String(secs).padStart(2, '0')}</small>
+              </div>
+              <div className="ap-orb speaking">
+                <span className="ap-halo" />
+                <Character agent="instinct" mood="speaking" size={140} />
+              </div>
+              <div className="ap-cap">
+                <small>Instinct</small>
+                {shown ? words.slice(0, shown).join(' ') : <span className="ap-dim">…</span>}
+              </div>
+              <div className="ap-ctl">
+                <i><MicOff size={20} /></i>
+                <i className="end"><PhoneDown size={24} /></i>
+                <i className="on"><Message size={19} /></i>
+              </div>
+            </div>
+          </Device>
         </div>
-        <div className="l-banner glass">
-          <span className="l-banner-ico"><Phone size={14} /></span>
-          <div>
-            <small>ORBY · now</small>
-            <b>Instinct is calling</b>
-            <span>“It's 7. Time to call your mom.”</span>
-          </div>
+      </div>
+
+      <ol className="r-steps" data-reveal>
+        {RING.map((s, i) => (
+          <li key={s.title} className={i === step ? 'on' : i < step ? 'done' : ''}>
+            <span className="r-bar"><i style={{ transform: `scaleY(${i === step ? Math.min(1, t / s.ms) : i < step ? 1 : 0})` }} /></span>
+            <button onClick={() => go(i)}>
+              <span className="r-n">{i + 1}</span>
+              <span className="r-txt">
+                <b>{s.title}</b>
+                <span className="r-body"><span>{s.body}</span></span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function Device({ children, clock, inCall }: { children: ReactNode; clock: string; inCall: boolean }) {
+  return (
+    <div className="dev">
+      <span className="dev-btn action" />
+      <span className="dev-btn up" />
+      <span className="dev-btn down" />
+      <span className="dev-btn power" />
+      <div className="dev-screen">
+        {children}
+        <div className="dev-status">
+          <span className={`sb-clock ${inCall ? 'call' : ''}`}>{clock}</span>
+          <span className="sb-right"><SignalGlyph /><WifiGlyph /><BatteryGlyph /></span>
         </div>
-        <div className="l-ring">
-          <b>Instinct</b>
-          <small>{stage === 3 ? '0:02' : 'calling you…'}</small>
-          <div className="l-ring-orb">
-            <Character agent="instinct" mood={stage === 3 ? 'speaking' : 'ringing'} size={140} />
-          </div>
-          <div className="l-ring-btns">
-            <span className="end"><PhoneDown size={20} /></span>
-            <span className="answer"><Phone size={20} /></span>
-          </div>
+        <div className={`dev-island ${inCall ? 'live' : ''}`}>
+          <span className="isl-orb"><Character agent="instinct" mood="speaking" size={18} /></span>
+          <span className="isl-wave"><i /><i /><i /><i /></span>
+        </div>
+        <span className="dev-home" />
+      </div>
+    </div>
+  )
+}
+
+function Notif({ show, icon, title, body, time, tapped }: { show: boolean; icon: 'orby' | 'msg'; title: string; body: string; time: string; tapped?: boolean }) {
+  return (
+    <div className={`nt-wrap ${show ? 'show' : ''}`}>
+      <div className="nt-clip">
+        <div className="nt">
+          <span className={`nt-ico ${icon}`}>{icon === 'orby' ? <Character agent="instinct" mood="idle" size={30} /> : <MessagesGlyph />}</span>
+          <span className="nt-txt">
+            <span className="nt-top"><b>{title}</b><small>{time}</small></span>
+            <span className="nt-body">{body}</span>
+          </span>
+          {tapped && <em className="tap" />}
         </div>
       </div>
     </div>
+  )
+}
+
+const LockGlyph = () => (
+  <svg width="13" height="16" viewBox="0 0 13 16" fill="currentColor" aria-hidden><path d="M3 6V4.5a3.5 3.5 0 0 1 7 0V6h.5A1.5 1.5 0 0 1 12 7.5v6A1.5 1.5 0 0 1 10.5 15h-8A1.5 1.5 0 0 1 1 13.5v-6A1.5 1.5 0 0 1 2.5 6H3Zm1.4 0h4.2V4.5a2.1 2.1 0 0 0-4.2 0V6Z" /></svg>
+)
+const TorchGlyph = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h10v4l-3 4v10h-4V11L7 7Z" /><path d="M12 14v2" /></svg>
+)
+const CameraGlyph = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4Z" /><circle cx="12" cy="13" r="3.5" /></svg>
+)
+const SignalGlyph = () => (
+  <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden><rect x="0" y="7" width="3" height="4" rx="1" /><rect x="4.6" y="5" width="3" height="6" rx="1" /><rect x="9.2" y="2.5" width="3" height="8.5" rx="1" /><rect x="13.8" y="0" width="3" height="11" rx="1" /></svg>
+)
+const WifiGlyph = () => (
+  <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor" aria-hidden><path d="M7.5 2.3c2.2 0 4.2.8 5.7 2.2l1.2-1.3A10 10 0 0 0 7.5.5 10 10 0 0 0 .6 3.2l1.2 1.3A8.2 8.2 0 0 1 7.5 2.3Zm0 3.2c1.3 0 2.5.5 3.4 1.3l1.2-1.3a6.8 6.8 0 0 0-9.2 0l1.2 1.3c.9-.8 2.1-1.3 3.4-1.3Zm0 3.2c-.5 0-1 .2-1.3.5L7.5 10.5l1.3-1.3a1.9 1.9 0 0 0-1.3-.5Z" /></svg>
+)
+const BatteryGlyph = () => (
+  <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden><rect x=".5" y=".5" width="21" height="11" rx="3.2" stroke="currentColor" opacity=".4" /><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor" /><path d="M23 4v4c.8-.3 1.3-1.1 1.3-2S23.8 4.3 23 4Z" fill="currentColor" opacity=".45" /></svg>
+)
+const MessagesGlyph = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden><path d="M12 3C6.5 3 2 6.7 2 11.3c0 2.6 1.4 4.9 3.7 6.4-.2 1.3-.9 2.5-1.9 3.3 2-.1 3.8-.9 5-2 1 .3 2.1.4 3.2.4 5.5 0 10-3.7 10-8.1S17.5 3 12 3Z" /></svg>
+)
+
+// Horizontal swipe on phones (a grid on wider screens), with page dots.
+function Swipe({ className, children }: { className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState(0)
+  const count = Array.isArray(children) ? children.length : 1
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const on = () => {
+      const kids = el.children
+      if (kids.length < 2) return
+      const step = (kids[1] as HTMLElement).offsetLeft - (kids[0] as HTMLElement).offsetLeft
+      setAt(Math.max(0, Math.min(kids.length - 1, Math.round(el.scrollLeft / step))))
+    }
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }, [])
+  return (
+    <>
+      <div className={`${className} l-swipe`} ref={ref}>
+        {children}
+      </div>
+      <div className="l-pagedots" aria-hidden>
+        {Array.from({ length: count }, (_, i) => (
+          <i key={i} className={i === at ? 'on' : ''} />
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -469,14 +650,6 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
   )
 }
 
-const Tick = () => (
-  <span className="l-tick">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  </span>
-)
-
 function GitHubMark({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -517,6 +690,11 @@ function Magnetic({ children }: { children: ReactNode }) {
 // ---- hero: one line, the orb, and how a call works around it -----------------------------
 
 const STEP_MOODS: Mood[] = ['listening', 'thinking', 'speaking']
+const HERO_STEPS = [
+  ['Speak', "Talk like it's a phone call."],
+  ['Sent', 'It reaches your agent as a voice note.'],
+  ['Answer', 'The reply plays back in its own voice.'],
+]
 
 function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: string; onWhy: (e: React.MouseEvent) => void }) {
   const ref = useRef<HTMLElement>(null)
@@ -620,6 +798,15 @@ function Hero({ start, startLabel, onWhy }: { start: () => void; startLabel: str
           <span className="h-step-ico orange"><Waves size={20} /></span>
           <div><b>Answer</b><small>Plays back in its own voice.</small></div>
         </Float>
+
+        <div className="h-msteps glass" aria-hidden>
+          <div className="h-mtabs">
+            {HERO_STEPS.map(([name], i) => (
+              <span key={name} className={i === step ? 'on' : ''}>{name}</span>
+            ))}
+          </div>
+          <p key={step} className="h-mdesc">{HERO_STEPS[step][1]}</p>
+        </div>
 
         <Float className="h-tile t0" depth={40} r={-6} delay={1550}>
           <Character agent="instinct" mood="idle" size={58} />
