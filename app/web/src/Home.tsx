@@ -214,21 +214,33 @@ function Settings({ me, refresh, close, onSetup, say }: {
           )}
         </div>
 
-        <div className="sheet-row">
-          <div>
-            <b>{me.user!.name || 'Your account'}</b>
-            <small>{me.user!.email}</small>
+        {me.user!.guest ? (
+          <div className="sheet-row">
+            <div>
+              <b>Save your account</b>
+              <small>Keep your setup if you change phones</small>
+            </div>
+            <a className="small" href="/auth/google" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
+              Use Google
+            </a>
           </div>
-          <button
-            className="small"
-            onClick={async () => {
-              await api('POST', '/api/signout').catch(() => {})
-              location.href = '/'
-            }}
-          >
-            Sign out
-          </button>
-        </div>
+        ) : (
+          <div className="sheet-row">
+            <div>
+              <b>{me.user!.name || 'Your account'}</b>
+              <small>{me.user!.email}</small>
+            </div>
+            <button
+              className="small"
+              onClick={async () => {
+                await api('POST', '/api/signout').catch(() => {})
+                location.href = '/'
+              }}
+            >
+              Sign out
+            </button>
+          </div>
+        )}
 
         {r.paired && (
           <button

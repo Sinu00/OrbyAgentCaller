@@ -68,3 +68,12 @@ For files, `send (POSIX file (item 2 of argv))`. The first send triggers macOS's
 - `agent-call-relay uninstall`: stop and remove the LaunchAgent and `~/.agent-call`.
 
 LaunchAgent: `~/Library/LaunchAgents/here.craftit.agentcall.relay.plist`, `ProgramArguments` = [binary, `run`], `RunAtLoad` and `KeepAlive` true, logs to `~/.agent-call/relay.log`. Load with `launchctl bootstrap gui/$(id -u) <plist>` (bootout first if already loaded).
+
+## Finding the agent from a setup message
+
+So nobody has to type their agent's number, onboarding shows a short message with a setup code (`ORBY-XXXX`) that the user sends to their agent from their iPhone or Mac.
+
+| Direction | Frame | Meaning |
+|---|---|---|
+| server → relay | `find_agent{code}` | Watch Messages for a message *you sent* (in a one-to-one chat, within the last hour) that contains `code`. An empty `code` stops looking. Sent again whenever the relay reconnects while a search is pending. |
+| relay → server | `agent_found{handle}` | The handle (phone number or email) that message went to. The server saves it as the user's agent and sends a new `config`. |

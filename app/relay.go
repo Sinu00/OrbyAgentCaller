@@ -28,6 +28,7 @@ type relayMsg struct {
 	AgentHandle string `json:"agent_handle,omitempty"`
 	AgentName   string `json:"agent_name,omitempty"`
 	WavB64      string `json:"wav_b64,omitempty"`
+	Code        string `json:"code,omitempty"` // find_agent: the setup code to look for ("" stops)
 
 	// both directions
 	Text *string `json:"text,omitempty"`
@@ -47,6 +48,7 @@ type relayMsg struct {
 	AudioName      string   `json:"audio_name,omitempty"`
 	LastSentAgeS   *float64 `json:"last_sent_age_s,omitempty"`
 	At             string   `json:"at,omitempty"`
+	Handle         string   `json:"handle,omitempty"` // agent_found: who the setup message went to
 }
 
 type relayStatus struct {
@@ -164,6 +166,7 @@ func (a *api) relayWS(w http.ResponseWriter, r *http.Request) {
 	a.mu.Unlock()
 	log.Printf("relay for user %d connected", uid)
 	a.sendConfig(uid)
+	a.resumeFind(uid)
 	a.changed(uid)
 
 	defer func() {
@@ -256,6 +259,8 @@ func (a *api) fromRelay(uid int64, rc *relayConn, m relayMsg) {
 		}
 	case "incoming":
 		a.incoming(uid, m)
+	case "agent_found":
+		a.agentFound(uid, m.Handle)
 	}
 }
 

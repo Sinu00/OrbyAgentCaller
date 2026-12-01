@@ -1,7 +1,7 @@
 // API client, types, push helpers, sounds, and the call client (turn
 // recording in the browser, replies played or read aloud).
 
-export type User = { id: number; email: string; name: string; avatar: string; mode: 'natural' | 'fast'; onboarded: boolean }
+export type User = { id: number; email: string; name: string; avatar: string; mode: 'natural' | 'fast'; onboarded: boolean; guest?: boolean }
 export type Agent = { kind: string; name: string; handle: string; rules_version: number }
 export type Relay = {
   paired: boolean

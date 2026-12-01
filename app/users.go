@@ -23,6 +23,7 @@ type user struct {
 	Avatar    string `json:"avatar"`
 	Mode      string `json:"mode"`
 	Onboarded bool   `json:"onboarded"`
+	Guest     bool   `json:"guest"` // started without signing in; can save the account with Google later
 }
 
 type agent struct {
@@ -37,9 +38,11 @@ type store struct{ db *sql.DB }
 func (s *store) userByID(id int64) (*user, error) {
 	u := &user{}
 	var onboarded int
-	err := s.db.QueryRow(`SELECT id, email, name, avatar, mode, onboarded FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Email, &u.Name, &u.Avatar, &u.Mode, &onboarded)
+	var provider string
+	err := s.db.QueryRow(`SELECT id, email, name, avatar, mode, onboarded, provider FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Email, &u.Name, &u.Avatar, &u.Mode, &onboarded, &provider)
 	u.Onboarded = onboarded == 1
+	u.Guest = provider == "guest"
 	return u, err
 }
 
@@ -81,6 +84,21 @@ func (a *api) authCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var id int64
+	// A guest saving their account: their calls, agent and Mac move with them,
+	// unless this Google account already has its own Orby account.
+	if gid := a.store.sessionUser(r); gid != 0 {
+		var taken int
+		a.db.QueryRow(`SELECT COUNT(*) FROM users WHERE provider = ? AND provider_id = ?`, who.Provider, who.ID).Scan(&taken)
+		if taken == 0 {
+			res, _ := a.db.Exec(`UPDATE users SET provider = ?, provider_id = ?, email = ?, name = ?, avatar = ? WHERE id = ? AND provider = 'guest'`,
+				who.Provider, who.ID, who.Email, who.Name, who.AvatarURL, gid)
+			if n, _ := res.RowsAffected(); n == 1 {
+				a.changed(gid)
+				http.Redirect(w, r, "/app", http.StatusFound)
+				return
+			}
+		}
+	}
 	err = a.db.QueryRow(`INSERT INTO users (provider, provider_id, email, name, avatar) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(provider, provider_id) DO UPDATE SET email = excluded.email, name = excluded.name, avatar = excluded.avatar
 		RETURNING id`, who.Provider, who.ID, who.Email, who.Name, who.AvatarURL).Scan(&id)
@@ -95,6 +113,28 @@ func (a *api) authCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	setSession(w, r, token, 400*24*3600)
 	http.Redirect(w, r, "/app", http.StatusFound)
+}
+
+// startGuest gives this phone an account without signing in, so people can
+// set up in seconds. They can save it with Google later.
+func (a *api) startGuest(w http.ResponseWriter, r *http.Request) {
+	if a.store.sessionUser(r) != 0 {
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	var id int64
+	if err := a.db.QueryRow(`INSERT INTO users (provider, provider_id, email, name) VALUES ('guest', ?, '', '') RETURNING id`,
+		randID(16)).Scan(&id); err != nil {
+		errJSON(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	token := randID(32)
+	if _, err := a.db.Exec(`INSERT INTO sessions (token, user_id) VALUES (?, ?)`, token, id); err != nil {
+		errJSON(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	setSession(w, r, token, 400*24*3600)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // devSignIn signs in a fake user, only when DEV_LOGIN=1 (local development).

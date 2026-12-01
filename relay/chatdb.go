@@ -417,3 +417,43 @@ func (w *Watcher) Run(ctx context.Context, interval time.Duration, emit func(con
 		}
 	}
 }
+
+// FindSent looks for a message you sent since `since` that contains code, in
+// a one-to-one chat, and returns who it went to (a phone number or email).
+// It's how the app learns your agent's number without you typing it.
+func (c ChatDB) FindSent(code string, since time.Time) (string, error) {
+	db, err := c.open()
+	if err != nil {
+		return "", err
+	}
+	defer db.Close()
+	after := since.Add(-time.Unix(appleEpoch, 0).Sub(time.Unix(0, 0))).UnixNano()
+	rows, err := db.Query(`SELECT COALESCE(NULLIF(h.id, ''), c.chat_identifier, ''), m.text, m.attributedBody
+		FROM message m
+		LEFT JOIN handle h ON h.ROWID = m.handle_id
+		LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
+		LEFT JOIN chat c ON c.ROWID = cmj.chat_id
+		WHERE m.is_from_me = 1 AND m.date > ? AND (c.style IS NULL OR c.style = 45)
+		ORDER BY m.ROWID DESC LIMIT 500`, after)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	want := strings.ToUpper(code)
+	for rows.Next() {
+		var who string
+		var text sql.NullString
+		var body []byte
+		if err := rows.Scan(&who, &text, &body); err != nil {
+			return "", err
+		}
+		t := text.String
+		if t == "" {
+			t = decodeAttributedBody(body)
+		}
+		if who != "" && strings.Contains(strings.ToUpper(t), want) {
+			return who, nil
+		}
+	}
+	return "", rows.Err()
+}

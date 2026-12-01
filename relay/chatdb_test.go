@@ -84,6 +84,8 @@ CREATE TABLE message (
 );
 CREATE TABLE attachment (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT, mime_type TEXT, transfer_state INTEGER DEFAULT 0);
 CREATE TABLE message_attachment_join (message_id INTEGER, attachment_id INTEGER);
+CREATE TABLE chat (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, chat_identifier TEXT, style INTEGER);
+CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER);
 `
 
 const agentHandle = "+15555550100"
@@ -335,5 +337,33 @@ func TestPruneAudio(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "agentcall-"+string(rune('a'+34))+".m4a")); err != nil {
 		t.Error("newest file removed")
+	}
+}
+
+func TestFindSent(t *testing.T) {
+	f := newFixture(t)
+	group := f.exec("INSERT INTO chat (chat_identifier, style) VALUES ('chat123', 43)")
+	since := time.Now().Add(-time.Minute)
+
+	// not yet sent
+	if who, err := f.chatDB.FindSent("ORBY-AB12", since); err != nil || who != "" {
+		t.Fatalf("before sending: %q, %v", who, err)
+	}
+	// the code coming *from* someone, or sent to a group, doesn't count
+	f.msg(f.other, false, "ORBY-AB12", nil, 0)
+	m := f.msg(0, true, "hey all ORBY-AB12", nil, 0)
+	f.exec("INSERT INTO chat_message_join (chat_id, message_id) VALUES (?, ?)", group, m)
+	if who, _ := f.chatDB.FindSent("ORBY-AB12", since); who != "" {
+		t.Fatalf("matched a message it shouldn't: %q", who)
+	}
+	// sent to the agent, text only in attributedBody, any case
+	f.msg(f.agent, true, nil, typedstream("Hey Instinct! (setup code orby-ab12)"), 0)
+	who, err := f.chatDB.FindSent("ORBY-AB12", since)
+	if err != nil || who != agentHandle {
+		t.Fatalf("FindSent = %q, %v; want %s", who, err, agentHandle)
+	}
+	// too old
+	if who, _ := f.chatDB.FindSent("ORBY-AB12", time.Now().Add(time.Minute)); who != "" {
+		t.Fatalf("matched a message older than since: %q", who)
 	}
 }

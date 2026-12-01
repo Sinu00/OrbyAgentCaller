@@ -26,12 +26,13 @@ type api struct {
 	rings       map[int64]*ringing
 	lastCallEnd map[int64]time.Time
 	subs        map[int64]map[chan struct{}]struct{}
+	finding     map[int64]*finding // people waiting for the relay to spot their setup message
 }
 
 func newAPI(db *sql.DB, push *pusher, dg *deepgram, publicURL string) *api {
 	return &api{db: db, store: &store{db: db}, push: push, dg: dg, publicURL: publicURL,
 		relays: map[int64]*relayConn{}, waiters: map[string]chan relayMsg{}, calls: map[int64]*call{},
-		rings: map[int64]*ringing{}, lastCallEnd: map[int64]time.Time{}, subs: map[int64]map[chan struct{}]struct{}{}}
+		rings: map[int64]*ringing{}, lastCallEnd: map[int64]time.Time{}, subs: map[int64]map[chan struct{}]struct{}{}, finding: map[int64]*finding{}}
 }
 
 func randID(n int) string {
@@ -171,8 +172,7 @@ func (a *api) saveAgent(w http.ResponseWriter, r *http.Request, uid int64) {
 		errJSON(w, http.StatusBadRequest, "bad request")
 		return
 	}
-	def, ok := agentKinds[in.Kind]
-	if !ok {
+	if _, ok := agentKinds[in.Kind]; !ok {
 		errJSON(w, http.StatusBadRequest, "Pick an agent.")
 		return
 	}
@@ -181,22 +181,30 @@ func (a *api) saveAgent(w http.ResponseWriter, r *http.Request, uid int64) {
 		errJSON(w, http.StatusBadRequest, "Enter the number or email your agent texts you from.")
 		return
 	}
-	name := strings.TrimSpace(in.Name)
+	if err := a.setAgent(uid, in.Kind, in.Name, handle); err != nil {
+		errJSON(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// setAgent saves who the user calls and points their relay at that chat.
+func (a *api) setAgent(uid int64, kind, name, handle string) error {
+	name = strings.TrimSpace(name)
 	if name == "" {
-		name = def
+		name = agentKinds[kind]
 	}
 	// a different conversation means the agent hasn't learned the rules there
 	_, err := a.db.Exec(`INSERT INTO agents (user_id, kind, name, handle) VALUES (?, ?, ?, ?)
 		ON CONFLICT(user_id) DO UPDATE SET kind = excluded.kind, name = excluded.name,
 		rules_version = CASE WHEN agents.handle = excluded.handle THEN agents.rules_version ELSE 0 END,
-		handle = excluded.handle`, uid, in.Kind, truncate(name, 40), handle)
+		handle = excluded.handle`, uid, kind, truncate(name, 40), handle)
 	if err != nil {
-		errJSON(w, http.StatusInternalServerError, err.Error())
-		return
+		return err
 	}
 	a.sendConfig(uid)
 	a.changed(uid)
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	return nil
 }
 
 // normalizeHandle keeps emails as they are and turns phone numbers into

@@ -59,6 +59,7 @@ func main() {
 	// sign-in (Google through CraftIt)
 	mux.HandleFunc("GET /auth/{provider}", startSignIn)
 	mux.HandleFunc("GET /auth/callback", a.authCallback)
+	mux.HandleFunc("POST /api/guest", a.startGuest)
 	mux.HandleFunc("POST /api/signout", a.signOut)
 	if os.Getenv("DEV_LOGIN") == "1" {
 		mux.HandleFunc("GET /auth/dev", a.devSignIn)
@@ -68,6 +69,7 @@ func main() {
 	mux.HandleFunc("GET /api/me", a.me)
 	mux.HandleFunc("GET /api/events", a.auth(a.events))
 	mux.HandleFunc("PUT /api/agent", a.auth(a.saveAgent))
+	mux.HandleFunc("POST /api/agent/find", a.auth(a.findAgent))
 	mux.HandleFunc("POST /api/agent/resend-rules", a.auth(a.resendRules))
 	mux.HandleFunc("PUT /api/settings", a.auth(a.saveSettings))
 	mux.HandleFunc("POST /api/relay/code", a.auth(a.pairCode))

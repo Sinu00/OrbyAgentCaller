@@ -56,6 +56,12 @@ type serverMsg struct {
 	RequestID   json.RawMessage `json:"request_id"`
 	Text        string          `json:"text"`
 	WavB64      string          `json:"wav_b64"`
+	Code        string          `json:"code"`
+}
+
+type agentFoundMsg struct {
+	Type   string `json:"type"`
+	Handle string `json:"handle"`
 }
 
 type helloMsg struct {
@@ -190,6 +196,8 @@ func (c *Client) session(parent context.Context) (connected bool, err error) {
 	go func() { defer wg.Done(); defer cancel(); pinger(ctx, conn) }()
 
 	send(helloMsg{Type: "hello", Version: c.Version, Hostname: c.Hostname})
+	stopFind := context.CancelFunc(func() {})
+	defer func() { stopFind() }()
 
 	for {
 		var m serverMsg
@@ -217,6 +225,14 @@ func (c *Client) session(parent context.Context) (connected bool, err error) {
 			send(c.statusFrame())
 		case "status_request":
 			send(c.statusFrame())
+		case "find_agent":
+			stopFind()
+			if m.Code != "" {
+				fctx, fcancel := context.WithCancel(ctx)
+				stopFind = fcancel
+				wg.Add(1)
+				go func() { defer wg.Done(); c.findAgent(fctx, m.Code, send) }()
+			}
 		case "send_text":
 			select {
 			case jobs <- sendJob{requestID: m.RequestID, text: m.Text}:
@@ -345,6 +361,28 @@ func (c *Client) statusLoop(ctx context.Context, configured <-chan struct{}, sen
 			access = st.MessagesAccess
 			send(st)
 			last = time.Now()
+		}
+	}
+}
+
+// findAgent watches Messages for the setup message you send your agent and
+// reports who it went to. It looks back an hour, in case you sent it first.
+func (c *Client) findAgent(ctx context.Context, code string, send func(any)) {
+	c.logf("looking for the setup message %s", code)
+	since := time.Now().Add(-time.Hour)
+	t := time.NewTicker(1500 * time.Millisecond)
+	defer t.Stop()
+	for {
+		who, err := c.DB.FindSent(code, since)
+		if err == nil && who != "" {
+			c.logf("setup message found")
+			send(agentFoundMsg{Type: "agent_found", Handle: who})
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
 		}
 	}
 }

@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Character } from './components/Character'
-import { ArrowRight, Bell, Bolt, Share, Waves } from './components/Icons'
+import { ArrowRight, Bell, Bolt, Check, Copy, Share, Waves } from './components/Icons'
 import { api, enablePush, isIOS, isStandalone, pushEnabled, pushSupported, type Me } from './lib'
 import { AGENTS, Backdrop, CheckRow, CopyBox, Dots, Guide } from './ui'
 
-// First-run experience. Signed out: welcome → (install on iPhone) → Google.
-// Signed in: pick your agent → connect your Mac → let it call you → ready.
+// First-run experience: welcome → (install on iPhone) → connect your Mac →
+// say hi to your agent (Orby finds it from that message) → let it call you →
+// ready. No sign-in needed: you start as a guest and can save it with Google.
 
-type Step = 'welcome' | 'install' | 'signin' | 'agent' | 'mac' | 'notify' | 'ready'
-const ORDER: Step[] = ['welcome', 'signin', 'agent', 'mac', 'notify', 'ready']
+type Step = 'welcome' | 'install' | 'starting' | 'mac' | 'agent' | 'notify' | 'ready'
+const ORDER: Step[] = ['welcome', 'mac', 'agent', 'notify', 'ready']
+
+// one guest account per phone, even if this runs twice
+let starting: Promise<unknown> | null = null
+const startGuest = () => (starting ??= api('POST', '/api/guest').catch((e) => { starting = null; throw e }))
 
 function Progress({ step }: { step: Step }) {
-  const at = ORDER.indexOf(step === 'install' ? 'welcome' : step)
+  const at = ORDER.indexOf(step === 'install' || step === 'starting' ? 'welcome' : step)
   return (
     <div className="progress" aria-hidden>
       {ORDER.map((s, i) => (
@@ -23,33 +28,53 @@ function Progress({ step }: { step: Step }) {
 
 export function Onboarding({ me, refresh, onFinish, say, startAt, skipWelcome }: {
   me: Me
-  refresh: () => void
+  refresh: () => void | Promise<void>
   onFinish: (callNow: boolean) => void
   say: (m: string) => void
   startAt?: 'agent' | 'mac'
   skipWelcome?: boolean // the landing page already said hello
 }) {
   const [step, setStep] = useState<Step>(() => {
-    if (!me.signed_in) return skipWelcome ? (isIOS() && !isStandalone() ? 'install' : 'signin') : 'welcome'
+    if (!me.signed_in) return skipWelcome ? (isIOS() && !isStandalone() ? 'install' : 'starting') : 'welcome'
     if (startAt) return startAt
-    if (!me.agent) return 'agent'
-    if (!(me.relay?.connected && me.relay.messages_access && me.relay.chat_found)) return 'mac'
+    const r = me.relay
+    if (!(r?.connected && r.messages_access)) return 'mac'
+    if (!me.agent || !r.chat_found) return 'agent'
     return 'notify'
   })
   useEffect(() => { window.scrollTo(0, 0) }, [step])
 
-  const signinError = new URLSearchParams(location.search).get('signin_error')
+  const [signinError] = useState(() => new URLSearchParams(location.search).get('signin_error'))
+
+  // start as a guest: no sign-in step
+  const begin = async () => {
+    setStep('starting')
+    try {
+      await startGuest()
+      await refresh()
+      setStep('mac')
+    } catch (e) {
+      say((e as Error).message)
+      setStep('welcome')
+    }
+  }
+  useEffect(() => {
+    if (step === 'starting' && !me.signed_in) begin()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <>
       <Backdrop hue={step === 'welcome' ? '#e98a4c' : undefined} />
       <main className="screen onb" key={step}>
         {step !== 'welcome' && <Progress step={step} />}
-        {step === 'welcome' && <Welcome next={() => setStep(isIOS() && !isStandalone() ? 'install' : 'signin')} />}
-        {step === 'install' && <Install next={() => setStep('signin')} />}
-        {step === 'signin' && <SignIn error={signinError} />}
-        {step === 'agent' && <PickAgent me={me} next={() => { refresh(); setStep('mac') }} say={say} />}
-        {step === 'mac' && <ConnectMac me={me} back={() => setStep('agent')} next={() => setStep('notify')} />}
+        {step === 'welcome' && <Welcome error={signinError} next={() => (isIOS() && !isStandalone() ? setStep('install') : begin())} />}
+        {step === 'install' && <Install next={begin} />}
+        {step === 'starting' && (
+          <div className="onb-body centered"><Guide mood="thinking" size={200} say="Getting things ready…" /></div>
+        )}
+        {step === 'mac' && <ConnectMac me={me} next={() => setStep('agent')} />}
+        {step === 'agent' && <Introduce me={me} next={() => { refresh(); setStep('notify') }} say={say} />}
         {step === 'notify' && <Notify me={me} next={() => setStep('ready')} say={say} />}
         {step === 'ready' && <Ready me={me} refresh={refresh} onFinish={onFinish} />}
       </main>
@@ -59,7 +84,7 @@ export function Onboarding({ me, refresh, onFinish, say, startAt, skipWelcome }:
 
 // ---- welcome --------------------------------------------------------------------------------
 
-function Welcome({ next }: { next: () => void }) {
+function Welcome({ next, error }: { next: () => void; error: string | null }) {
   return (
     <div className="onb-body welcome stagger">
       <div className="hero-orbs">
@@ -78,10 +103,14 @@ function Welcome({ next }: { next: () => void }) {
         <li><Bell size={20} /> <span><b>They can call you.</b> Reminders ring like a call.</span></li>
         <li><Bolt size={20} /> <span><b>Any language.</b> English, Malayalam, a mix.</span></li>
       </ul>
+      {error && <p className="err">Sign-in didn't finish: {error}</p>}
       <button className="cta big" onClick={next}>
         Get started <ArrowRight size={20} />
       </button>
-      <p className="tiny center">Free and open source · Needs a Mac with Messages</p>
+      <p className="tiny center">
+        Free and open source · Needs a Mac with Messages ·{' '}
+        <a className="link-inline" href="/auth/google">Sign in</a>
+      </p>
     </div>
   )
 }
@@ -107,50 +136,51 @@ function Install({ next }: { next: () => void }) {
   )
 }
 
-// ---- sign in ---------------------------------------------------------------------------------
+// ---- say hi to your agent: Orby finds it from that message --------------------------------------
 
-function SignIn({ error }: { error: string | null }) {
-  return (
-    <div className="onb-body stagger centered">
-      <Guide mood="listening" size={200} say={<>Hi, I'm <b>Orby</b>! Sign in so I remember you. Two minutes and you can call.</>} />
-      <div>
-        <h1 className="title">First, your account</h1>
-        <p className="sub lead">We only see your name and email.</p>
-      </div>
-      {error && <p className="err">Sign-in didn't finish: {error}</p>}
-      <a className="cta big google" href="/auth/google">
-        <GoogleG /> Continue with Google
-      </a>
-    </div>
-  )
-}
-
-function GoogleG() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden>
-      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
-      <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z" />
-      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z" />
-    </svg>
-  )
-}
-
-// ---- pick your agent ---------------------------------------------------------------------------
-
-function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: string) => void }) {
+function Introduce({ me, next, say }: { me: Me; next: () => void; say: (m: string) => void }) {
   const [kind, setKind] = useState(me.agent?.kind ?? 'instinct')
-  const [handle, setHandle] = useState(me.agent?.handle ?? '')
   const [name, setName] = useState(me.agent?.kind === 'other' ? me.agent.name : '')
+  const [code, setCode] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [manual, setManual] = useState(false)
+  const [handle, setHandle] = useState('')
   const [busy, setBusy] = useState(false)
   const chosen = AGENTS.find((a) => a.kind === kind)!
-  const display = kind === 'other' ? name || 'your agent' : chosen.name
+  const display = kind === 'other' ? name.trim() || 'your agent' : chosen.name
+  const r = me.relay
+  const online = !!r?.connected
+  const found = !!(me.agent && me.agent.kind === kind && r?.chat_found)
 
-  const save = async () => {
+  // ask the Mac to watch for the message (and get the code to put in it)
+  useEffect(() => {
+    if (found) return
+    const t = window.setTimeout(() => {
+      api<{ code: string }>('POST', '/api/agent/find', { kind, name: kind === 'other' ? name : '' })
+        .then((res) => setCode(res.code))
+        .catch((e) => say((e as Error).message))
+    }, kind === 'other' ? 500 : 0)
+    return () => clearTimeout(t)
+  }, [kind, name, found, online, say])
+
+  const message = code
+    ? `Hey${kind === 'other' && !name.trim() ? '' : ` ${display}`}! 👋 I'm setting up Orby so we can talk on calls. My setup code: ${code}`
+    : ''
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message)
+    } catch {
+      /* the bubble text is selectable */
+    }
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 2200)
+  }
+
+  const saveManual = async () => {
     setBusy(true)
     try {
       await api('PUT', '/api/agent', { kind, handle, name: kind === 'other' ? name : '' })
-      next()
     } catch (e) {
       say((e as Error).message)
     } finally {
@@ -160,49 +190,68 @@ function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: strin
 
   return (
     <div className="onb-body stagger">
-      <Guide agent={kind === 'other' ? 'other' : kind} mood="listening" size={120} say="Who do you text the most? Pick them and I'll put the call through." />
+      <Guide
+        agent={kind === 'other' ? 'other' : kind}
+        mood={found ? 'speaking' : 'listening'}
+        size={120}
+        say={found ? <>Found {display}! We're connected.</> : <>Now say hi to {display} for me. Send this in your chat and I'll find it.</>}
+      />
       <div>
-        <h1 className="title">Who do you want to call?</h1>
-        <p className="sub lead">Pick the agent you already text. You can change it later.</p>
+        <h1 className="title">{found ? `${display} is connected` : `Say hi to ${display}`}</h1>
       </div>
-      <div className="choices">
-        {AGENTS.map((a) => (
-          <button
-            key={a.kind}
-            className={`choice glass ${kind === a.kind ? 'selected' : ''}`}
-            disabled={!a.ready}
-            onClick={() => setKind(a.kind)}
-          >
-            <Character agent={a.kind} mood={a.ready ? (kind === a.kind ? 'listening' : 'idle') : 'off'} size={52} />
-            <span>
-              <b>{a.name}</b>
-              <small>{a.blurb}</small>
-            </span>
+
+      <div className="agent-pills">
+        {AGENTS.filter((a) => a.ready).map((a) => (
+          <button key={a.kind} className={`agent-pill glass ${kind === a.kind ? 'on' : ''}`} onClick={() => setKind(a.kind)}>
+            <Character agent={a.kind} mood="idle" size={26} /> {a.kind === 'other' ? 'Other' : a.name}
           </button>
         ))}
       </div>
-      <div className="field-group glass">
-        {kind === 'other' && (
+      {kind === 'other' && !found && (
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Its name, e.g. Poke" maxLength={40} />
+      )}
+
+      {found ? (
+        <div className="checklist glass">
+          <CheckRow state="done" title={`Found your chat with ${display}`} detail={`${me.agent!.handle} · ${r!.message_count} messages on your Mac`} />
+        </div>
+      ) : manual ? (
+        <div className="field-group glass">
           <label>
-            Its name
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Poke" maxLength={40} />
+            The number or email {display} texts you from
+            <input className="input" value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="+1 650 555 0123" inputMode="tel" autoComplete="off" />
           </label>
-        )}
-        <label>
-          The number or email {display} texts you from
-          <input
-            className="input"
-            value={handle}
-            onChange={(e) => setHandle(e.target.value)}
-            placeholder="+1 650 555 0123"
-            inputMode="tel"
-            autoComplete="off"
-          />
-        </label>
-        <p className="hint">Find it in Messages on your Mac: open the chat with {display} and tap its name at the top.</p>
-      </div>
-      <button className="cta big" disabled={busy || handle.trim().length < 6} onClick={save}>
-        {busy ? 'Saving…' : 'Continue'} <ArrowRight size={20} />
+          <button className="cta" disabled={busy || handle.trim().length < 6} onClick={saveManual}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          <button className="link-btn" onClick={() => setManual(false)}>Send a message instead</button>
+        </div>
+      ) : (
+        <>
+          <div className="intro glass">
+            <div className="imsg">{message || <Dots />}</div>
+            <div className="intro-actions">
+              <button className="cta" onClick={copy} disabled={!message}>
+                {copied ? <><Check size={18} /> Copied</> : <><Copy size={18} /> Copy message</>}
+              </button>
+              <a className="intro-open" href={message ? `sms:&body=${encodeURIComponent(message)}` : undefined}>
+                Open Messages
+              </a>
+            </div>
+          </div>
+          <div className="checklist glass">
+            <CheckRow
+              state={online ? 'wait' : 'warn'}
+              title={online ? `Waiting for your message to ${display}` : 'Your Mac is offline'}
+              detail={online ? 'Send it from your iPhone or your Mac. This turns green by itself.' : 'Orby spots the message through your Mac, so it needs to be on.'}
+            />
+          </div>
+          <button className="link-btn" onClick={() => setManual(true)}>Type {display}'s number instead</button>
+        </>
+      )}
+
+      <button className="cta big" disabled={!found} onClick={next}>
+        {found ? 'Continue' : 'Waiting for your message'} {found ? <ArrowRight size={20} /> : <Dots />}
       </button>
     </div>
   )
@@ -210,14 +259,13 @@ function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: strin
 
 // ---- connect your Mac ------------------------------------------------------------------------------
 
-function ConnectMac({ me, back, next }: { me: Me; back: () => void; next: () => void }) {
+function ConnectMac({ me, next }: { me: Me; next: () => void }) {
   const [cmd, setCmd] = useState('')
   const r = me.relay
   const agent = me.agent?.name ?? 'your agent'
   const online = !!r?.connected
   const access = online && r.messages_access
-  const chat = access && r.chat_found
-  const allGood = online && access && chat
+  const allGood = online && access
 
   useEffect(() => {
     if (online) return
@@ -229,11 +277,11 @@ function ConnectMac({ me, back, next }: { me: Me; back: () => void; next: () => 
 
   return (
     <div className="onb-body stagger">
-      <Guide mood={allGood ? 'speaking' : online ? 'thinking' : 'listening'} size={130} say={allGood ? <>Got it! I can reach {agent} now.</> : <>The clever bit: your Mac passes my calls to {agent}. One paste and you're done.</>} />
+      <Guide mood={allGood ? 'speaking' : online ? 'thinking' : 'listening'} size={130} say={allGood ? <>Your Mac is connected. Nice!</> : <>The clever bit: your Mac passes my calls to {agent}. One paste and you're done.</>} />
       <div>
         <h1 className="title">Connect your Mac</h1>
         <p className="sub lead">
-          {agent} lives in Messages on your Mac. A tiny relay passes your calls to it and its replies back. It does nothing else, and you can remove it any time.
+          {me.agent?.name ?? 'Your agent'} lives in Messages on your Mac. A tiny relay passes your calls to it and its replies back. It does nothing else, and you can remove it any time.
         </p>
       </div>
       {!online && (
@@ -258,18 +306,6 @@ function ConnectMac({ me, back, next }: { me: Me; back: () => void; next: () => 
             online && !access ? (
               <>
                 Give the relay <b>Full Disk Access</b>: System Settings → Privacy & Security → Full Disk Access → + → choose <code>~/.agent-call/agent-call-relay</code>. The setup opens that screen for you.
-              </>
-            ) : undefined
-          }
-        />
-        <CheckRow
-          state={!access ? 'todo' : chat ? 'done' : 'warn'}
-          title={chat ? `Found your chat with ${agent} (${r?.message_count} messages)` : `Your chat with ${agent}`}
-          detail={
-            access && !chat ? (
-              <>
-                No chat with {me.agent?.handle} on this Mac yet.{' '}
-                <button className="link-inline" onClick={back}>Check the number</button>
               </>
             ) : undefined
           }
