@@ -29,6 +29,8 @@ type api struct {
 	finding     map[int64]*finding // people waiting for the relay to spot their setup message
 	linked      map[string]linked  // recently used Mac codes, so the Mac page can show progress
 	tries       map[string][]time.Time
+	seenDay     string          // today's date for visitor de-duplication
+	seen        map[string]bool // hashed visitors already counted today
 }
 
 func newAPI(db *sql.DB, push *pusher, dg *deepgram, publicURL string) *api {

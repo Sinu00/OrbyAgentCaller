@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"strings"
 )
 
 // Accounts: people sign in with Google through CraftIt. Each user has one
@@ -193,11 +192,4 @@ func readJSON(r *http.Request, v any) error {
 		return err
 	}
 	return json.Unmarshal(b, v)
-}
-
-func clientIP(r *http.Request) string {
-	if v := r.Header.Get("X-Forwarded-For"); v != "" {
-		return strings.TrimSpace(strings.Split(v, ",")[0])
-	}
-	return r.RemoteAddr
 }

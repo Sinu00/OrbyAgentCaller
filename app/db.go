@@ -85,6 +85,13 @@ var migrations = []string{
 	ALTER TABLE push_subs ADD COLUMN user_id INTEGER;
 	ALTER TABLE calls ADD COLUMN user_id INTEGER;
 	ALTER TABLE calls ADD COLUMN mode TEXT NOT NULL DEFAULT 'natural'`,
+	// 3: daily counts for the landing page (visitors, Try Orby clicks)
+	`CREATE TABLE daily_counts (
+		day TEXT NOT NULL,
+		name TEXT NOT NULL,
+		n INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (day, name)
+	)`,
 }
 
 func migrate(db *sql.DB) error {

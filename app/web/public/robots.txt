@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /mac
+Disallow: /api/
+Disallow: /auth/
+
+Sitemap: https://orby.craftit.here/sitemap.xml

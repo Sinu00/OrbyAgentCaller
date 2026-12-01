@@ -48,10 +48,7 @@ func (a *api) installCommand(code string) string {
 
 // allow is a small per-address rate limit for anything that takes a code.
 func (a *api) allow(r *http.Request) bool {
-	ip := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0])
-	if ip == "" {
-		ip = r.RemoteAddr
-	}
+	ip := clientIP(r)
 	now := time.Now()
 	a.mu.Lock()
 	defer a.mu.Unlock()

@@ -10,6 +10,10 @@ import './landing.css'
 
 const GITHUB = 'https://github.com/Sinu00/agent-call'
 const LINKEDIN = 'https://www.linkedin.com/in/muhammedsinanms'
+// cookie-free counts (visits, Try Orby taps); see /api/stats
+const count = (name: string) =>
+  fetch('/api/hit', { method: 'POST', body: JSON.stringify({ name }), keepalive: true, headers: { 'Content-Type': 'application/json' } }).catch(() => {})
+
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function Landing({ signedIn }: { signedIn: boolean }) {
@@ -62,7 +66,13 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
     else el.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const start = () => (location.href = signedIn ? '/app' : '/app?start=1')
+  const start = () => {
+    if (!signedIn) count('try')
+    location.href = signedIn ? '/app' : '/app?start=1'
+  }
+  useEffect(() => {
+    count('visit')
+  }, [])
   const startLabel = signedIn ? 'Open Orby' : 'Try Orby'
 
   return (

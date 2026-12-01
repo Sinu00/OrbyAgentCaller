@@ -88,6 +88,8 @@ func main() {
 	mux.HandleFunc("GET /download/{name}", serveRelay)
 	mux.HandleFunc("POST /api/relay/pair", a.relayPair)
 	mux.HandleFunc("GET /api/mac/{code}", a.macStatus)
+	mux.HandleFunc("POST /api/hit", a.hit)
+	mux.HandleFunc("GET /api/stats", a.stats)
 	mux.HandleFunc("GET /relay/ws", a.relayWS)
 
 	mux.HandleFunc("GET /icons/{name}", serveIcon)
@@ -95,7 +97,7 @@ func main() {
 	mux.Handle("/", frontend(webDist))
 
 	// 127.0.0.1 only: CraftIt's proxy is the public entry point.
-	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: redirectTo(os.Getenv("REDIRECT_TO"), mux), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: "127.0.0.1:" + port, Handler: redirectTo(os.Getenv("REDIRECT_TO"), noIndex(mux)), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		log.Printf("listening on http://%s", srv.Addr)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
