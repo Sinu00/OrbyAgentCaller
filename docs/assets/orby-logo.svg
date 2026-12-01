@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="55%" stop-color="#e98a4c" stop-opacity=".45"/><stop offset="100%" stop-color="#e98a4c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="body" cx="34%" cy="30%" r="78%"><stop offset="0%" stop-color="#ffe2b8"/><stop offset="38%" stop-color="#f08f52"/><stop offset="100%" stop-color="#7c2c1d"/></radialGradient>
+    <radialGradient id="sw" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffd27a" stop-opacity=".95"/><stop offset="100%" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="spec" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity=".9"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="eg" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="clip"><circle cx="100" cy="100" r="72"/></clipPath>
+  </defs>
+  <circle cx="100" cy="104" r="96" fill="url(#glow)"/>
+  <circle cx="100" cy="100" r="72" fill="url(#body)"/>
+  <g clip-path="url(#clip)">
+    <g filter="url(#soft)"><ellipse cx="72" cy="128" rx="46" ry="26" fill="url(#sw)" opacity=".75"/><ellipse cx="138" cy="84" rx="30" ry="18" fill="url(#sw)" opacity=".5"/></g>
+    <ellipse cx="100" cy="168" rx="60" ry="22" fill="#ffe2b8" opacity=".18" filter="url(#soft)"/>
+  </g>
+  <circle cx="100" cy="100" r="71.5" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.2"/>
+  <ellipse cx="74" cy="62" rx="30" ry="16" fill="url(#spec)" transform="rotate(-28 74 62)"/>
+  <ellipse cx="136" cy="150" rx="10" ry="5" fill="#fff" opacity=".18" transform="rotate(-35 136 150)"/>
+  <g fill="#fff" filter="url(#eg)"><rect x="78" y="80" width="12" height="30" rx="6"/><rect x="110" y="80" width="12" height="30" rx="6"/></g>
+</svg>
