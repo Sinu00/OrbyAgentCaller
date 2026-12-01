@@ -1,7 +1,7 @@
-// Command app is Agent Call: a phone web app for voice calls with AI agents the
-// owner texts (Instinct, ...). It serves the React app, relays call setup
-// between the phone and the bridge on the owner's Mac, and sends "is calling"
-// push notifications.
+// Command app is Agent Call: a phone web app for voice calls with the AI agents
+// people text (Instinct, Dots...). It runs the calls, talks to each user's Mac
+// relay (which sends and reads their iMessages), and rings their phone when
+// their agent reaches out.
 package main
 
 import (
@@ -43,28 +43,49 @@ func main() {
 		}
 		w.Write([]byte("ok"))
 	})
-	// Rings and call setups don't survive a restart.
+	// Rings and calls don't survive a restart.
 	db.Exec(`UPDATE calls SET status = 'missed' WHERE status = 'ringing'`)
 	db.Exec(`UPDATE calls SET status = 'failed' WHERE status = 'connecting'`)
 	db.Exec(`UPDATE calls SET status = 'ended', ended_at = COALESCE(ended_at, connected_at) WHERE status = 'connected'`)
 
-	push, err := newPusher(db, env("PUBLIC_URL", "https://agent-call.craftit.here"))
+	publicURL := env("PUBLIC_URL", "https://agent-call.craftit.here")
+	push, err := newPusher(db, publicURL)
 	if err != nil {
 		log.Fatal(err)
 	}
-	h := newHub(db, push, os.Getenv("BRIDGE_TOKEN"))
-	a := &api{db: db, hub: h, accessCode: os.Getenv("ACCESS_CODE"), fails: map[string][]time.Time{}}
+	a := newAPI(db, push, newDeepgram(os.Getenv("DEEPGRAM_API_KEY")), publicURL)
 
-	mux.HandleFunc("GET /bridge/ws", h.bridgeWS)
-	mux.HandleFunc("POST /api/login", a.login)
+	// sign-in (Google through CraftIt)
+	mux.HandleFunc("GET /auth/{provider}", startSignIn)
+	mux.HandleFunc("GET /auth/callback", a.authCallback)
+	mux.HandleFunc("POST /api/signout", a.signOut)
+	if os.Getenv("DEV_LOGIN") == "1" {
+		mux.HandleFunc("GET /auth/dev", a.devSignIn)
+	}
+
+	// the phone
 	mux.HandleFunc("GET /api/me", a.me)
-	mux.HandleFunc("GET /api/state", a.auth(a.state))
-	mux.HandleFunc("GET /api/events", a.auth(h.events))
-	mux.HandleFunc("POST /api/call", a.auth(a.call))
+	mux.HandleFunc("GET /api/events", a.auth(a.events))
+	mux.HandleFunc("PUT /api/agent", a.auth(a.saveAgent))
+	mux.HandleFunc("POST /api/agent/resend-rules", a.auth(a.resendRules))
+	mux.HandleFunc("PUT /api/settings", a.auth(a.saveSettings))
+	mux.HandleFunc("POST /api/relay/code", a.auth(a.pairCode))
+	mux.HandleFunc("DELETE /api/relay", a.auth(a.relayUnpair))
+	mux.HandleFunc("POST /api/calls", a.auth(a.startCall))
+	mux.HandleFunc("GET /api/calls/{id}/events", a.auth(a.callEvents))
+	mux.HandleFunc("POST /api/calls/{id}/turn", a.auth(a.turn))
+	mux.HandleFunc("POST /api/calls/{id}/end", a.auth(a.hangUp))
+	mux.HandleFunc("GET /api/calls/{id}/audio/{aid}", a.auth(a.callAudio))
 	mux.HandleFunc("POST /api/incoming/{id}/decline", a.auth(a.decline))
-	mux.HandleFunc("POST /api/agents/{id}/teach", a.auth(a.teach))
 	mux.HandleFunc("POST /api/push/subscribe", a.auth(a.subscribe))
 	mux.HandleFunc("POST /api/push/test", a.auth(a.testPush))
+
+	// the Mac relay
+	mux.HandleFunc("GET /install.sh", a.installSh)
+	mux.HandleFunc("GET /download/{name}", serveRelay)
+	mux.HandleFunc("POST /api/relay/pair", a.relayPair)
+	mux.HandleFunc("GET /relay/ws", a.relayWS)
+
 	mux.HandleFunc("GET /icons/{name}", serveIcon)
 	mux.HandleFunc("POST /_jobs/{name}", jobHandler(db))
 	mux.Handle("/", frontend(webDist))

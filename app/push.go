@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -39,21 +40,25 @@ func newPusher(db *sql.DB, subscriber string) (*pusher, error) {
 	return p, err
 }
 
-func (p *pusher) subscribe(raw []byte) error {
+func (p *pusher) subscribe(uid int64, raw []byte) error {
 	var s webpush.Subscription
-	if err := json.Unmarshal(raw, &s); err != nil || s.Endpoint == "" {
+	if err := json.Unmarshal(raw, &s); err != nil {
 		return err
 	}
-	_, err := p.db.Exec(`INSERT INTO push_subs (endpoint, sub) VALUES (?, ?)
-		ON CONFLICT(endpoint) DO UPDATE SET sub = excluded.sub`, s.Endpoint, string(raw))
+	if s.Endpoint == "" {
+		return errors.New("no endpoint")
+	}
+	_, err := p.db.Exec(`INSERT INTO push_subs (endpoint, sub, user_id) VALUES (?, ?, ?)
+		ON CONFLICT(endpoint) DO UPDATE SET sub = excluded.sub, user_id = excluded.user_id`, s.Endpoint, string(raw), uid)
 	return err
 }
 
-func (p *pusher) sendAll(payload map[string]any) int {
+// sendTo notifies every phone of one user; returns how many accepted it.
+func (p *pusher) sendTo(uid int64, payload map[string]any) int {
 	body, _ := json.Marshal(payload)
 	type sub struct{ endpoint, raw string }
 	var subs []sub
-	rows, err := p.db.Query(`SELECT endpoint, sub FROM push_subs`)
+	rows, err := p.db.Query(`SELECT endpoint, sub FROM push_subs WHERE user_id = ?`, uid)
 	if err != nil {
 		log.Printf("push: %v", err)
 		return 0

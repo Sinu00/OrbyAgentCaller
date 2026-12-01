@@ -47,6 +47,44 @@ var migrations = []string{
 		connected_at TEXT,
 		ended_at TEXT
 	)`,
+	// v2: accounts (Google sign-in), one agent and one Mac relay per user, and
+	// per-user sessions, calls and push subscriptions. Rows from v1 have no
+	// user and are ignored.
+	`CREATE TABLE users (
+		id INTEGER PRIMARY KEY,
+		provider TEXT NOT NULL,
+		provider_id TEXT NOT NULL,
+		email TEXT NOT NULL DEFAULT '',
+		name TEXT NOT NULL DEFAULT '',
+		avatar TEXT NOT NULL DEFAULT '',
+		mode TEXT NOT NULL DEFAULT 'natural',      -- natural (voice notes) | fast (text both ways)
+		onboarded INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+		UNIQUE (provider, provider_id)
+	);
+	CREATE TABLE agents (
+		user_id INTEGER PRIMARY KEY REFERENCES users(id),
+		kind TEXT NOT NULL,                        -- instinct | dots | muse | other
+		name TEXT NOT NULL,
+		handle TEXT NOT NULL,                      -- the number or email it texts you from
+		rules_version INTEGER NOT NULL DEFAULT 0,  -- call rules the agent has been taught
+		created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+	);
+	CREATE TABLE relays (
+		user_id INTEGER PRIMARY KEY REFERENCES users(id),
+		token_hash TEXT NOT NULL UNIQUE,
+		hostname TEXT NOT NULL DEFAULT '',
+		paired_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+	);
+	CREATE TABLE pair_codes (
+		code TEXT PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES users(id),
+		expires_at INTEGER NOT NULL
+	);
+	ALTER TABLE sessions ADD COLUMN user_id INTEGER;
+	ALTER TABLE push_subs ADD COLUMN user_id INTEGER;
+	ALTER TABLE calls ADD COLUMN user_id INTEGER;
+	ALTER TABLE calls ADD COLUMN mode TEXT NOT NULL DEFAULT 'natural'`,
 }
 
 func migrate(db *sql.DB) error {
