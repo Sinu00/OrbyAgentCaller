@@ -15,7 +15,7 @@ var relayBin embed.FS
 
 const installScript = `#!/bin/sh
 # Orby: installs the small relay that lets your calls reach your agent
-# through Messages on this Mac. https://github.com/Sinu00/agent-call
+# through Messages on this Mac. https://github.com/Sinu00/OrbyAgentCaller
 set -e
 CODE="$1"
 SERVER="{{SERVER}}"

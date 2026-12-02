@@ -8,7 +8,7 @@ import './landing.css'
 // The public page people land on from LinkedIn: what Orby is, a live demo
 // call, how it works, and a way in. "Try Orby" opens the onboarding.
 
-export const GITHUB = 'https://github.com/Sinu00/agent-call'
+export const GITHUB = 'https://github.com/Sinu00/OrbyAgentCaller'
 export const LINKEDIN = 'https://www.linkedin.com/in/muhammedsinanms'
 // cookie-free counts (visits, Try Orby taps); see /api/stats
 export const count = (name: string) =>

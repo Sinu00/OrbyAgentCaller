@@ -261,7 +261,7 @@ function Settings({ me, refresh, close, onSetup, say }: {
           </button>
         )}
         <p className="tiny center">
-          Orby is open source · <a href="https://github.com/Sinu00/agent-call" target="_blank" rel="noreferrer">GitHub</a>
+          Orby is open source · <a href="https://github.com/Sinu00/OrbyAgentCaller" target="_blank" rel="noreferrer">GitHub</a>
         </p>
       </div>
     </div>
