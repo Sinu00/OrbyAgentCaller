@@ -92,6 +92,23 @@ var migrations = []string{
 		n INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (day, name)
 	)`,
+	// 4: several agents per person; users.agent_id is the one selected
+	`CREATE TABLE agents_new (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id INTEGER NOT NULL REFERENCES users(id),
+		kind TEXT NOT NULL,
+		name TEXT NOT NULL,
+		handle TEXT NOT NULL,
+		rules_version INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+		UNIQUE (user_id, handle)
+	);
+	INSERT INTO agents_new (user_id, kind, name, handle, rules_version, created_at)
+		SELECT user_id, kind, name, handle, rules_version, created_at FROM agents;
+	DROP TABLE agents;
+	ALTER TABLE agents_new RENAME TO agents;
+	ALTER TABLE users ADD COLUMN agent_id INTEGER;
+	UPDATE users SET agent_id = (SELECT id FROM agents WHERE agents.user_id = users.id)`,
 }
 
 func migrate(db *sql.DB) error {

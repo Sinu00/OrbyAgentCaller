@@ -11,7 +11,7 @@ import { Backdrop } from './ui'
 type View =
   | { kind: 'app' }
   | { kind: 'setup'; step: 'agent' | 'mac' }
-  | { kind: 'call'; incomingId?: string }
+  | { kind: 'call'; incomingId?: string; agentKind?: string; agentName?: string }
 
 // The landing page lives at / (and /about); the app at /app. Home Screen icons
 // and old notification links opened /, so those go to the app.
@@ -81,9 +81,9 @@ export function App() {
 
   useEffect(() => { window.scrollTo(0, 0) }, [view.kind])
 
-  const startCall = (incomingId?: string) => {
+  const startCall = (incomingId?: string, agentKind?: string, agentName?: string) => {
     unlockAudio(voice)
-    setView({ kind: 'call', incomingId })
+    setView({ kind: 'call', incomingId, agentKind, agentName })
   }
 
   if (MAC) return <MacSetup />
@@ -111,8 +111,8 @@ export function App() {
   } else if (inCall) {
     screen = (
       <Call
-        kind={me.agent.kind}
-        name={me.agent.name}
+        kind={view.agentKind ?? me.agent.kind}
+        name={view.agentName ?? me.agent.name}
         incomingId={view.incomingId}
         audio={voice}
         onDone={(err) => {
@@ -127,8 +127,8 @@ export function App() {
     screen = (
       <Incoming
         ring={ring}
-        kind={me.agent.kind}
-        onAnswer={() => startCall(ring.id)}
+        kind={ring.agent || me.agent.kind}
+        onAnswer={() => startCall(ring.id, ring.agent, ring.name)}
         onDecline={async () => {
           await api('POST', `/api/incoming/${ring.id}/decline`).catch(() => {})
           refresh()

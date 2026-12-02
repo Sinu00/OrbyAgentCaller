@@ -48,6 +48,7 @@ So I built the phone line myself. **Orby turns the chat you already have into a 
 - **Any language.** Natural mode sends your real voice, so English, Malayalam or a mix all work.
 - **Two speeds.** *Natural* trades voice notes both ways. *Fast* sends your words as text and reads the reply aloud, about twice as quick.
 - **It's still your agent.** Same chat, same history. Calls open with the agent picking up from what you talked about last.
+- **All your agents in one place.** Add Instinct, Dots or any iMessage agent, tap to switch, and any of them can ring you. Muse (on WhatsApp) shows as *coming soon*.
 - **Setup in about two minutes, no forms.** No sign-up. Your phone shows a 4-letter code; type it on your Mac, paste one line, and Orby finds your Instinct chat by itself.
 
 ## How it works

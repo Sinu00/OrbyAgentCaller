@@ -32,6 +32,8 @@ type call struct {
 	UserID   int64
 	Mode     string
 	Incoming bool
+	AgentID  int64  // who this call is with
+	Handle   string // their chat
 
 	mu       sync.Mutex
 	state    string
@@ -77,6 +79,15 @@ func (a *api) startCall(w http.ResponseWriter, r *http.Request, uid int64) {
 		errJSON(w, http.StatusUnauthorized, "sign in again")
 		return
 	}
+	// answering a ring: the call is with whoever rang
+	if in.IncomingID != "" {
+		a.mu.Lock()
+		rg := a.rings[uid]
+		a.mu.Unlock()
+		if rg != nil && rg.ID == in.IncomingID && rg.AgentID != 0 {
+			a.db.Exec(`UPDATE users SET agent_id = ? WHERE id = ?`, rg.AgentID, uid)
+		}
+	}
 	ag, _ := a.store.agentOf(uid)
 	if ag == nil {
 		errJSON(w, http.StatusBadRequest, "Pick the agent you want to call first.")
@@ -95,7 +106,7 @@ func (a *api) startCall(w http.ResponseWriter, r *http.Request, uid int64) {
 		a.endCall(old, false)
 	}
 
-	c := &call{ID: randID(8), UserID: uid, Mode: u.Mode, subs: map[chan struct{}]struct{}{},
+	c := &call{ID: randID(8), UserID: uid, Mode: u.Mode, AgentID: ag.ID, Handle: ag.Handle, subs: map[chan struct{}]struct{}{},
 		audio: map[string][]byte{}, mime: map[string]string{}, lastSeen: time.Now()}
 	var pending []relayMsg
 	if in.IncomingID != "" {
@@ -128,12 +139,12 @@ func (a *api) startCall(w http.ResponseWriter, r *http.Request, uid int64) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 		defer cancel()
-		if err := a.relaySend(ctx, uid, opening(c.Mode, c.Incoming, withRules), nil); err != nil {
+		if err := a.relaySend(ctx, uid, c.Handle, opening(c.Mode, c.Incoming, withRules), nil); err != nil {
 			c.emit(callEvent{Type: "error", Text: "Couldn't reach " + ag.Name + ": " + err.Error()})
 			return
 		}
 		if withRules {
-			a.db.Exec(`UPDATE agents SET rules_version = ? WHERE user_id = ?`, rulesVersion, uid)
+			a.db.Exec(`UPDATE agents SET rules_version = ? WHERE id = ?`, rulesVersion, c.AgentID)
 			log.Printf("user %d: taught %s the call rules v%d", uid, ag.Name, rulesVersion)
 		}
 	}()
@@ -163,7 +174,7 @@ func (a *api) endCall(c *call, tellAgent bool) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 			defer cancel()
-			a.relaySend(ctx, c.UserID, callEnded, nil)
+			a.relaySend(ctx, c.UserID, c.Handle, callEnded, nil)
 		}()
 	}
 	a.changed(c.UserID)
@@ -237,7 +248,7 @@ func (a *api) turn(w http.ResponseWriter, r *http.Request, uid int64) {
 			if c.pickedUp {
 				c.setState("thinking")
 			}
-			if err := a.relaySend(ctx, uid, text, nil); err != nil {
+			if err := a.relaySend(ctx, uid, c.Handle, text, nil); err != nil {
 				c.emit(callEvent{Type: "error", Text: err.Error()})
 			}
 			return
@@ -246,7 +257,7 @@ func (a *api) turn(w http.ResponseWriter, r *http.Request, uid int64) {
 		if c.pickedUp {
 			c.setState("thinking")
 		}
-		if err := a.relaySend(ctx, uid, "", wav); err != nil {
+		if err := a.relaySend(ctx, uid, c.Handle, "", wav); err != nil {
 			c.emit(callEvent{Type: "error", Text: err.Error()})
 		}
 	}()

@@ -375,3 +375,18 @@ func TestHasHandles(t *testing.T) {
 		t.Fatalf("HasHandles = %v, %v", got, err)
 	}
 }
+
+func TestWatcherSeveralAgents(t *testing.T) {
+	f := newFixture(t)
+	w := &Watcher{DB: f.chatDB, Handles: []string{agentHandle, "someone@example.com"}, MaxWait: time.Second}
+	poll(t, w) // start
+	f.msg(f.agent, false, "from the first agent", nil, 0)
+	f.msg(f.other, false, "from the second agent", nil, 0)
+	got := poll(t, w)
+	if len(got) != 2 || got[0].Handle != agentHandle || got[1].Handle != "someone@example.com" {
+		t.Fatalf("got %+v", got)
+	}
+	if str(got[1].Text) != "from the second agent" {
+		t.Fatalf("text %q", str(got[1].Text))
+	}
+}

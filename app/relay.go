@@ -25,11 +25,12 @@ type relayMsg struct {
 	RequestID string `json:"request_id,omitempty"`
 
 	// server -> relay
-	AgentHandle string   `json:"agent_handle,omitempty"`
-	AgentName   string   `json:"agent_name,omitempty"`
-	WavB64      string   `json:"wav_b64,omitempty"`
-	Code        string   `json:"code,omitempty"`    // find_agent: the setup code to look for ("" stops)
-	Handles     []string `json:"handles,omitempty"` // check_handles / handles_found: known agents' numbers
+	AgentHandle  string   `json:"agent_handle,omitempty"`
+	AgentName    string   `json:"agent_name,omitempty"`
+	AgentHandles []string `json:"agent_handles,omitempty"` // config: every agent's chat to watch
+	WavB64       string   `json:"wav_b64,omitempty"`
+	Code         string   `json:"code,omitempty"`    // find_agent: the setup code to look for ("" stops)
+	Handles      []string `json:"handles,omitempty"` // check_handles / handles_found: known agents' numbers
 
 	// both directions
 	Text *string `json:"text,omitempty"`
@@ -49,7 +50,7 @@ type relayMsg struct {
 	AudioName      string   `json:"audio_name,omitempty"`
 	LastSentAgeS   *float64 `json:"last_sent_age_s,omitempty"`
 	At             string   `json:"at,omitempty"`
-	Handle         string   `json:"handle,omitempty"` // agent_found: who the setup message went to
+	Handle         string   `json:"handle,omitempty"` // which agent: agent_found, incoming, and the target of send_*
 }
 
 type relayStatus struct {
@@ -305,12 +306,16 @@ func (a *api) toRelay(uid int64, m relayMsg) error {
 	}
 }
 
-// sendConfig tells the user's relay which conversation to watch.
+// sendConfig tells the user's relay which conversations to watch: the
+// selected agent first (older relays watch only that one), then the rest.
 func (a *api) sendConfig(uid int64) {
 	ag, _ := a.store.agentOf(uid)
 	m := relayMsg{Type: "config"}
 	if ag != nil {
 		m.AgentHandle, m.AgentName = ag.Handle, ag.Name
+		for _, x := range a.store.agentsOf(uid) {
+			m.AgentHandles = append(m.AgentHandles, x.Handle)
+		}
 	}
 	a.toRelay(uid, m)
 	a.toRelay(uid, relayMsg{Type: "status_request"})
@@ -318,11 +323,11 @@ func (a *api) sendConfig(uid int64) {
 
 // relaySend sends text or audio to the agent through the relay and waits for
 // Messages to accept it.
-func (a *api) relaySend(ctx context.Context, uid int64, text string, wav []byte) error {
+func (a *api) relaySend(ctx context.Context, uid int64, handle, text string, wav []byte) error {
 	id := randID(8)
-	m := relayMsg{Type: "send_text", RequestID: id, Text: &text}
+	m := relayMsg{Type: "send_text", RequestID: id, Text: &text, Handle: handle}
 	if wav != nil {
-		m = relayMsg{Type: "send_audio", RequestID: id, WavB64: base64.StdEncoding.EncodeToString(wav)}
+		m = relayMsg{Type: "send_audio", RequestID: id, WavB64: base64.StdEncoding.EncodeToString(wav), Handle: handle}
 	}
 	ch := make(chan relayMsg, 1)
 	a.mu.Lock()

@@ -22,6 +22,7 @@ const (
 
 type ringing struct {
 	ID      string     `json:"id"`
+	AgentID int64      `json:"agent_id"`
 	Agent   string     `json:"agent"`
 	Name    string     `json:"name"`
 	Preview string     `json:"preview"`
@@ -42,8 +43,10 @@ func (a *api) incoming(uid int64, m relayMsg) {
 	a.mu.Unlock()
 	log.Printf("user %d: agent sent a %s (#%d)%s", uid, kind, m.RowID, map[bool]string{true: " during a call", false: ""}[c != nil])
 	if c != nil {
-		a.deliver(c, m)
-		return
+		if m.Handle == "" || m.Handle == c.Handle {
+			a.deliver(c, m)
+		}
+		return // another agent's message during a call doesn't interrupt it
 	}
 	if m.Reaction != nil {
 		return
@@ -71,12 +74,15 @@ func (a *api) incoming(uid int64, m relayMsg) {
 }
 
 func (a *api) ring(uid int64, m relayMsg) {
-	ag, _ := a.store.agentOf(uid)
+	ag := a.store.agentByHandle(uid, m.Handle)
+	if ag == nil {
+		ag, _ = a.store.agentOf(uid)
+	}
 	if ag == nil {
 		return
 	}
 	preview := a.previewOf(m)
-	rg := &ringing{ID: randID(8), Agent: ag.Kind, Name: ag.Name, Preview: preview, At: time.Now().UTC(), Pending: []relayMsg{m}}
+	rg := &ringing{ID: randID(8), AgentID: ag.ID, Agent: ag.Kind, Name: ag.Name, Preview: preview, At: time.Now().UTC(), Pending: []relayMsg{m}}
 	a.mu.Lock()
 	if a.rings[uid] != nil || a.calls[uid] != nil {
 		a.mu.Unlock()

@@ -152,6 +152,7 @@ func (a *api) me(w http.ResponseWriter, r *http.Request) {
 		"signed_in":   true,
 		"user":        u,
 		"agent":       ag,
+		"agents":      a.store.agentsOf(uid),
 		"rules_ok":    ag != nil && ag.RulesVersion == rulesVersion,
 		"relay":       a.relayStatusOf(uid),
 		"ringing":     ring,
@@ -198,14 +199,13 @@ func (a *api) setAgent(uid int64, kind, name, handle string) error {
 	if name == "" {
 		name = agentKinds[kind]
 	}
-	// a different conversation means the agent hasn't learned the rules there
+	// adds the agent (or updates the one with this number) and selects it
 	_, err := a.db.Exec(`INSERT INTO agents (user_id, kind, name, handle) VALUES (?, ?, ?, ?)
-		ON CONFLICT(user_id) DO UPDATE SET kind = excluded.kind, name = excluded.name,
-		rules_version = CASE WHEN agents.handle = excluded.handle THEN agents.rules_version ELSE 0 END,
-		handle = excluded.handle`, uid, kind, truncate(name, 40), handle)
+		ON CONFLICT(user_id, handle) DO UPDATE SET kind = excluded.kind, name = excluded.name`, uid, kind, truncate(name, 40), handle)
 	if err != nil {
 		return err
 	}
+	a.db.Exec(`UPDATE users SET agent_id = (SELECT id FROM agents WHERE user_id = ? AND handle = ?) WHERE id = ?`, uid, handle, uid)
 	a.sendConfig(uid)
 	a.changed(uid)
 	return nil
@@ -257,6 +257,29 @@ func (a *api) saveSettings(w http.ResponseWriter, r *http.Request, uid int64) {
 		}
 		a.db.Exec(`UPDATE users SET onboarded = ? WHERE id = ?`, v, uid)
 	}
+	a.changed(uid)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// selectAgent makes one of your agents the one you call.
+func (a *api) selectAgent(w http.ResponseWriter, r *http.Request, uid int64) {
+	res, _ := a.db.Exec(`UPDATE users SET agent_id = ? WHERE id = ? AND EXISTS (SELECT 1 FROM agents WHERE id = ? AND user_id = ?)`,
+		r.PathValue("id"), uid, r.PathValue("id"), uid)
+	if n, _ := res.RowsAffected(); n == 0 {
+		errJSON(w, http.StatusNotFound, "That agent isn't in your list.")
+		return
+	}
+	a.sendConfig(uid)
+	a.changed(uid)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// removeAgent takes an agent off your list.
+func (a *api) removeAgent(w http.ResponseWriter, r *http.Request, uid int64) {
+	a.db.Exec(`DELETE FROM agents WHERE id = ? AND user_id = ?`, r.PathValue("id"), uid)
+	a.db.Exec(`UPDATE users SET agent_id = (SELECT id FROM agents WHERE user_id = ? ORDER BY id LIMIT 1)
+		WHERE id = ? AND (agent_id IS NULL OR agent_id NOT IN (SELECT id FROM agents WHERE user_id = ?))`, uid, uid, uid)
+	a.sendConfig(uid)
 	a.changed(uid)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

@@ -81,3 +81,11 @@ So nobody has to type their agent's number, onboarding shows a short message wit
 | relay → server | `handles_found{handles}` | The ones that do. The phone then offers "I found Instinct in your Messages". |
 
 Pairing codes are 4 characters, single use, valid for 15 minutes, and rate limited. The Mac page (`/mac`) checks a code with `GET /api/mac/{code}` and follows setup progress through the same endpoint.
+
+## Several agents
+
+People can have more than one agent (Instinct, Dots, …), with one selected.
+
+- `config` also carries `agent_handles`: every agent's handle. The relay watches all of them; `agent_handle` stays the selected one, so an older relay keeps working for that agent alone.
+- `incoming` carries `handle`: which agent sent the message. A 📞 from any agent rings the phone as that agent, and answering selects it.
+- `send_text` / `send_audio` carry `handle`: the agent to send to (the selected one when empty).

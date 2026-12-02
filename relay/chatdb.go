@@ -157,6 +157,7 @@ func isAudio(path, mimeType string) bool {
 type Incoming struct {
 	Type         string  `json:"type"`
 	RowID        int64   `json:"rowid"`
+	Handle       string  `json:"handle"` // which agent sent it
 	Text         *string `json:"text"`
 	Reaction     *string `json:"reaction"`
 	AudioB64     *string `json:"audio_b64"`
@@ -179,11 +180,12 @@ func (m Incoming) Kind() string {
 	return "empty"
 }
 
-// Watcher reports new messages from one handle, starting at the newest
-// message.ROWID that existed when it started.
+// Watcher reports new messages from the agents' handles, starting at the
+// newest message.ROWID that existed when it started.
 type Watcher struct {
 	DB      ChatDB
-	Handle  string
+	Handle  string           // one agent (older setups)
+	Handles []string         // or several
 	MaxWait time.Duration    // how long to wait for an attachment file to appear (15 s)
 	Now     func() time.Time // for tests
 
@@ -215,12 +217,20 @@ func (w *Watcher) Start() error {
 	return nil
 }
 
+func (w *Watcher) handles() []string {
+	if len(w.Handles) > 0 {
+		return w.Handles
+	}
+	return []string{w.Handle}
+}
+
 type msgRow struct {
-	rowid int64
-	text  sql.NullString
-	body  []byte
-	assoc int64
-	date  int64
+	rowid  int64
+	handle string
+	text   sql.NullString
+	body   []byte
+	assoc  int64
+	date   int64
 }
 
 type attRow struct {
@@ -243,18 +253,24 @@ func (w *Watcher) Poll() ([]Incoming, error) {
 	}
 	defer db.Close()
 
-	rows, err := db.Query(`SELECT m.ROWID, m.text, m.attributedBody,
+	hs := w.handles()
+	args := []any{}
+	for _, h := range hs {
+		args = append(args, h)
+	}
+	args = append(args, w.last)
+	rows, err := db.Query(`SELECT m.ROWID, h.id, m.text, m.attributedBody,
 		COALESCE(m.associated_message_type, 0), COALESCE(m.date, 0)
 		FROM message m JOIN handle h ON h.ROWID = m.handle_id
-		WHERE h.id = ? AND m.is_from_me = 0 AND m.ROWID > ?
-		ORDER BY m.ROWID`, w.Handle, w.last)
+		WHERE h.id IN (?`+strings.Repeat(", ?", len(hs)-1)+`) AND m.is_from_me = 0 AND m.ROWID > ?
+		ORDER BY m.ROWID`, args...)
 	if err != nil {
 		return nil, err
 	}
 	var batch []msgRow
 	for rows.Next() {
 		var r msgRow
-		if err := rows.Scan(&r.rowid, &r.text, &r.body, &r.assoc, &r.date); err != nil {
+		if err := rows.Scan(&r.rowid, &r.handle, &r.text, &r.body, &r.assoc, &r.date); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -268,14 +284,17 @@ func (w *Watcher) Poll() ([]Incoming, error) {
 		return nil, nil
 	}
 
-	age, err := w.lastSentAge(db)
-	if err != nil {
-		return nil, err
-	}
-
+	ages := map[string]float64{}
 	var out []Incoming
 	for _, r := range batch {
-		msg := Incoming{Type: "incoming", RowID: r.rowid, LastSentAgeS: age, At: w.at(r.date)}
+		age, ok := ages[r.handle]
+		if !ok {
+			if age, err = w.lastSentAge(db, r.handle); err != nil {
+				return out, err
+			}
+			ages[r.handle] = age
+		}
+		msg := Incoming{Type: "incoming", RowID: r.rowid, Handle: r.handle, LastSentAgeS: age, At: w.at(r.date)}
 		text := r.text.String
 		if !r.text.Valid || text == "" {
 			text = decodeAttributedBody(r.body)
@@ -345,10 +364,10 @@ func (w *Watcher) at(date int64) string {
 
 // lastSentAge is the number of seconds since the user last sent anything to
 // the handle, or -1 if never.
-func (w *Watcher) lastSentAge(db *sql.DB) (float64, error) {
+func (w *Watcher) lastSentAge(db *sql.DB, handle string) (float64, error) {
 	var d sql.NullInt64
 	if err := db.QueryRow(`SELECT MAX(m.date) FROM message m JOIN handle h ON h.ROWID = m.handle_id
-		WHERE h.id = ? AND m.is_from_me = 1`, w.Handle).Scan(&d); err != nil {
+		WHERE h.id = ? AND m.is_from_me = 1`, handle).Scan(&d); err != nil {
 		return 0, err
 	}
 	if !d.Valid || d.Int64 == 0 {

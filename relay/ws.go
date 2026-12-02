@@ -42,7 +42,8 @@ type Client struct {
 	incoming chan Incoming
 
 	mu        sync.Mutex
-	handle    string
+	handle    string // the selected agent: default target for sends, and the one status reports on
+	watchKey  string // the set of handles being watched
 	stopWatch context.CancelFunc
 	watchDone chan struct{}
 	unsent    []Incoming // incoming taken off the queue but not delivered before a disconnect
@@ -50,14 +51,16 @@ type Client struct {
 
 // Frames from the server.
 type serverMsg struct {
-	Type        string          `json:"type"`
-	AgentHandle string          `json:"agent_handle"`
-	AgentName   string          `json:"agent_name"`
-	RequestID   json.RawMessage `json:"request_id"`
-	Text        string          `json:"text"`
-	WavB64      string          `json:"wav_b64"`
-	Code        string          `json:"code"`
-	Handles     []string        `json:"handles"`
+	Type         string          `json:"type"`
+	AgentHandle  string          `json:"agent_handle"`
+	AgentName    string          `json:"agent_name"`
+	AgentHandles []string        `json:"agent_handles"`
+	Handle       string          `json:"handle"` // send target
+	RequestID    json.RawMessage `json:"request_id"`
+	Text         string          `json:"text"`
+	WavB64       string          `json:"wav_b64"`
+	Code         string          `json:"code"`
+	Handles      []string        `json:"handles"`
 }
 
 type handlesFoundMsg struct {
@@ -89,6 +92,7 @@ type sentMsg struct {
 }
 
 type sendJob struct {
+	handle    string
 	requestID json.RawMessage
 	audio     bool
 	text      string
@@ -221,11 +225,11 @@ func (c *Client) session(parent context.Context) (connected bool, err error) {
 		c.logf("received %s", m.Type)
 		switch m.Type {
 		case "config":
-			c.setHandle(m.AgentHandle)
+			c.setHandles(m.AgentHandle, m.AgentHandles)
 			if m.AgentHandle == "" {
 				c.logf("config: no agent handle, watching nothing")
 			} else {
-				c.logf("config: watching %s (%s)", m.AgentHandle, m.AgentName)
+				c.logf("config: calling %s (%s), watching %d agent(s)", m.AgentHandle, m.AgentName, max(1, len(m.AgentHandles)))
 			}
 			configOnce.Do(func() { close(configured) })
 			send(c.statusFrame())
@@ -244,12 +248,12 @@ func (c *Client) session(parent context.Context) (connected bool, err error) {
 			}
 		case "send_text":
 			select {
-			case jobs <- sendJob{requestID: m.RequestID, text: m.Text}:
+			case jobs <- sendJob{handle: m.Handle, requestID: m.RequestID, text: m.Text}:
 			case <-ctx.Done():
 			}
 		case "send_audio":
 			select {
-			case jobs <- sendJob{requestID: m.RequestID, audio: true, wavB64: m.WavB64}:
+			case jobs <- sendJob{handle: m.Handle, requestID: m.RequestID, audio: true, wavB64: m.WavB64}:
 			case <-ctx.Done():
 			}
 		default:
@@ -311,7 +315,10 @@ func (c *Client) sendWorker(ctx context.Context, jobs <-chan sendJob, send func(
 			return
 		case j = <-jobs:
 		}
-		handle := c.currentHandle()
+		handle := j.handle
+		if handle == "" {
+			handle = c.currentHandle()
+		}
 		kind := "text"
 		var err error
 		if j.audio {
@@ -449,20 +456,34 @@ func (c *Client) currentHandle() string {
 	return c.handle
 }
 
-// setHandle starts watching handle, replacing the previous watcher. The same
-// handle keeps its watcher, so messages that arrived while reconnecting are
-// not lost.
-func (c *Client) setHandle(handle string) {
+// setHandle watches a single agent (older servers).
+func (c *Client) setHandle(handle string) { c.setHandles(handle, nil) }
+
+// setHandles makes primary the agent to call and watches every agent in all,
+// replacing the previous watcher. The same set keeps its watcher, so messages
+// that arrived while reconnecting are not lost.
+func (c *Client) setHandles(primary string, all []string) {
+	list := []string{}
+	seen := map[string]bool{}
+	for _, h := range append([]string{primary}, all...) {
+		if h != "" && !seen[h] {
+			seen[h] = true
+			list = append(list, h)
+		}
+	}
+	key := strings.Join(list, "\n")
 	c.mu.Lock()
-	if handle == c.handle && (c.stopWatch != nil || handle == "") {
+	c.handle = primary
+	if key == c.watchKey && (c.stopWatch != nil || key == "") {
 		c.mu.Unlock()
 		return
 	}
 	stop, done := c.stopWatch, c.watchDone
 	c.stopWatch, c.watchDone = nil, nil
-	c.handle = handle
+	c.watchKey = key
 	c.unsent = nil
 	c.mu.Unlock()
+	handle := primary
 
 	if stop != nil {
 		stop()
@@ -481,7 +502,7 @@ func (c *Client) setHandle(handle string) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done = make(chan struct{})
-	w := &Watcher{DB: c.DB, Handle: handle, MaxWait: c.AttachmentWait}
+	w := &Watcher{DB: c.DB, Handle: handle, Handles: list, MaxWait: c.AttachmentWait}
 	if err := w.Start(); err != nil {
 		c.logf("watch: can't read Messages yet (%v); will start once it can", err)
 	}

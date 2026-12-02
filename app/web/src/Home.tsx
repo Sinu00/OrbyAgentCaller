@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Character, lookFor } from './components/Character'
-import { ArrowIn, ArrowOut, Bell, Bolt, Gear, Laptop, Phone, Share, Waves } from './components/Icons'
+import { ArrowIn, ArrowOut, Bell, Bolt, Gear, Laptop, Phone, Plus, Share, Waves } from './components/Icons'
 import { ago, api, duration, enablePush, isIOS, isStandalone, pushEnabled, pushSupported, type Me } from './lib'
 import { Backdrop } from './ui'
 
@@ -54,6 +54,8 @@ export function Home({ me, refresh, onCall, onSetup, say }: {
             <Gear size={20} />
           </button>
         </div>
+
+        <AgentRow me={me} refresh={refresh} say={say} onAdd={() => onSetup('agent')} />
 
         <section className="agent-card glass hero-card">
           <div className="portrait">
@@ -177,12 +179,15 @@ function Settings({ me, refresh, close, onSetup, say }: {
         <div className="sheet-grab" />
         <h2 className="sheet-title">Settings</h2>
 
+        {(me.agents ?? [agent]).map((a) => (
+          <AgentSetting key={a.id} a={a} calling={a.id === agent.id} canRemove={(me.agents?.length ?? 1) > 1} refresh={refresh} />
+        ))}
         <div className="sheet-row">
           <div>
-            <b>{agent.name}</b>
-            <small>{agent.handle}</small>
+            <b>Add an agent</b>
+            <small>Dots, or any agent you text on iMessage</small>
           </div>
-          <button className="small" onClick={() => { close(); onSetup('agent') }}>Change</button>
+          <button className="small" onClick={() => { close(); onSetup('agent') }}>Add</button>
         </div>
 
         <div className="sheet-row">
@@ -259,6 +264,74 @@ function Settings({ me, refresh, close, onSetup, say }: {
           Orby is open source · <a href="https://github.com/Sinu00/agent-call" target="_blank" rel="noreferrer">GitHub</a>
         </p>
       </div>
+    </div>
+  )
+}
+
+// ---- your agents: tap to switch, + to add, and what's coming --------------------------------
+
+const SOON = [
+  { kind: 'muse', name: 'Muse', why: "Muse lives on WhatsApp. Orby works through iMessage today, so Muse is coming soon." },
+]
+
+function AgentRow({ me, refresh, say, onAdd }: { me: Me; refresh: () => void; say: (m: string) => void; onAdd: () => void }) {
+  const agents = me.agents?.length ? me.agents : me.agent ? [me.agent] : []
+  const select = async (id: number) => {
+    if (id === me.agent?.id) return
+    try {
+      await api('POST', `/api/agents/${id}/select`)
+      refresh()
+    } catch (e) {
+      say((e as Error).message)
+    }
+  }
+  return (
+    <div className="agent-row" role="list">
+      {agents.map((a) => (
+        <button key={a.id} role="listitem" className={`agent-dot ${a.id === me.agent?.id ? 'on' : ''}`} onClick={() => select(a.id)} aria-pressed={a.id === me.agent?.id}>
+          <span className="agent-dot-orb"><Character agent={a.kind} mood="idle" size={44} /></span>
+          <span className="agent-dot-name">{a.name}</span>
+        </button>
+      ))}
+      <button className="agent-dot add" onClick={onAdd}>
+        <span className="agent-dot-orb glass"><Plus size={20} /></span>
+        <span className="agent-dot-name">Add</span>
+      </button>
+      {SOON.map((x) => (
+        <button key={x.kind} className="agent-dot soon" onClick={() => say(x.why)}>
+          <span className="agent-dot-orb"><Character agent={x.kind} mood="off" size={44} /><em>Soon</em></span>
+          <span className="agent-dot-name">{x.name}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function AgentSetting({ a, calling, canRemove, refresh }: { a: { id: number; kind: string; name: string; handle: string }; calling: boolean; canRemove: boolean; refresh: () => void }) {
+  const [sure, setSure] = useState(false)
+  return (
+    <div className="sheet-row">
+      <Character agent={a.kind} mood="idle" size={36} />
+      <div>
+        <b>{a.name}{calling ? ' · selected' : ''}</b>
+        <small>{a.handle}</small>
+      </div>
+      {canRemove && (
+        <button
+          className="small"
+          onClick={async () => {
+            if (!sure) {
+              setSure(true)
+              window.setTimeout(() => setSure(false), 3000)
+              return
+            }
+            await api('DELETE', `/api/agents/${a.id}`).catch(() => {})
+            refresh()
+          }}
+        >
+          {sure ? 'Remove?' : 'Remove'}
+        </button>
+      )}
     </div>
   )
 }

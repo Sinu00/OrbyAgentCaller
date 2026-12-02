@@ -2,7 +2,7 @@
 // recording in the browser, replies played or read aloud).
 
 export type User = { id: number; email: string; name: string; avatar: string; mode: 'natural' | 'fast'; onboarded: boolean; guest?: boolean }
-export type Agent = { kind: string; name: string; handle: string; rules_version: number }
+export type Agent = { id: number; kind: string; name: string; handle: string; rules_version: number }
 export type Relay = {
   paired: boolean
   connected: boolean
@@ -15,7 +15,7 @@ export type Relay = {
   status_at: string
   known?: string[] // known agents (kinds) whose chat is on this Mac
 }
-export type Ringing = { id: string; agent: string; name: string; preview: string; at: string }
+export type Ringing = { id: string; agent_id?: number; agent: string; name: string; preview: string; at: string }
 export type CallRow = {
   id: string
   agent: string
@@ -31,6 +31,7 @@ export type Me = {
   signed_in: boolean
   user?: User
   agent?: Agent | null
+  agents?: Agent[]
   rules_ok?: boolean
   relay?: Relay
   ringing?: Ringing | null

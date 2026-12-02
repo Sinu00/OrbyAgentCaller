@@ -26,6 +26,7 @@ type user struct {
 }
 
 type agent struct {
+	ID           int64  `json:"id"`
 	Kind         string `json:"kind"`
 	Name         string `json:"name"`
 	Handle       string `json:"handle"`
@@ -45,14 +46,42 @@ func (s *store) userByID(id int64) (*user, error) {
 	return u, err
 }
 
+// agentOf is the agent the person has selected (or their first one).
 func (s *store) agentOf(userID int64) (*agent, error) {
 	a := &agent{}
-	err := s.db.QueryRow(`SELECT kind, name, handle, rules_version FROM agents WHERE user_id = ?`, userID).
-		Scan(&a.Kind, &a.Name, &a.Handle, &a.RulesVersion)
+	err := s.db.QueryRow(`SELECT a.id, a.kind, a.name, a.handle, a.rules_version FROM agents a JOIN users u ON u.id = a.user_id
+		WHERE a.user_id = ? ORDER BY (a.id = u.agent_id) DESC, a.id LIMIT 1`, userID).
+		Scan(&a.ID, &a.Kind, &a.Name, &a.Handle, &a.RulesVersion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return a, err
+}
+
+// agentsOf lists all of a person's agents, oldest first.
+func (s *store) agentsOf(userID int64) []agent {
+	out := []agent{}
+	rows, err := s.db.Query(`SELECT id, kind, name, handle, rules_version FROM agents WHERE user_id = ? ORDER BY id`, userID)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var a agent
+		if rows.Scan(&a.ID, &a.Kind, &a.Name, &a.Handle, &a.RulesVersion) == nil {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func (s *store) agentByHandle(userID int64, handle string) *agent {
+	for _, a := range s.agentsOf(userID) {
+		if a.Handle == handle {
+			return &a
+		}
+	}
+	return nil
 }
 
 // sessionUser returns the signed-in user's id, or 0.

@@ -37,6 +37,8 @@ export function Onboarding({ me, refresh, onFinish, say, startAt, skipWelcome }:
     return 'notify'
   })
   const [signinError] = useState(() => new URLSearchParams(location.search).get('signin_error'))
+  // opened from "+ Add" on the home screen: add another agent and go back
+  const [adding] = useState(() => startAt === 'agent' && !!me.user?.onboarded && (me.agents?.length ?? 0) > 0)
 
   const begin = async () => {
     setStep('starting')
@@ -69,7 +71,15 @@ export function Onboarding({ me, refresh, onFinish, say, startAt, skipWelcome }:
           {step === 'install' && <Install skip={begin} />}
           {step === 'starting' && <Screen guide={<Guide mood="thinking" size={220} say="One sec…" />} />}
           {step === 'mac' && <ConnectMac me={me} next={() => setStep('agent')} />}
-          {step === 'agent' && <PickAgent me={me} say={say} next={() => { refresh(); setStep('notify') }} />}
+          {step === 'agent' && (
+            <PickAgent
+              me={me}
+              say={say}
+              adding={adding}
+              cancel={() => onFinish(false)}
+              next={() => { refresh(); if (adding) onFinish(false); else setStep('notify') }}
+            />
+          )}
           {step === 'notify' && <Notify me={me} say={say} next={() => setStep('done')} />}
           {step === 'done' && <Done me={me} refresh={refresh} onFinish={onFinish} />}
         </div>
@@ -204,9 +214,12 @@ function ConnectMac({ me, next }: { me: Me; next: () => void }) {
 
 // ---- your agent: found in Messages, or say hi so Orby can find it ------------------------------------------
 
-function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: string) => void }) {
-  const known = me.relay?.known ?? []
-  const [kind, setKind] = useState(me.agent?.kind ?? known[0] ?? 'instinct')
+function PickAgent({ me, next, say, adding, cancel }: { me: Me; next: () => void; say: (m: string) => void; adding?: boolean; cancel?: () => void }) {
+  const have = new Set((me.agents ?? []).map((a) => a.kind))
+  const known = (me.relay?.known ?? []).filter((k) => !adding || !have.has(k))
+  const firstNew = AGENTS.find((a) => a.ready && a.kind !== 'other' && !have.has(a.kind))?.kind ?? 'other'
+  const [kind, setKind] = useState(adding ? known[0] ?? firstNew : me.agent?.kind ?? known[0] ?? 'instinct')
+  const [startId] = useState(me.agent?.id)
   const [mode, setMode] = useState<'auto' | 'hi' | 'type'>(known.length ? 'auto' : 'hi')
   const [name, setName] = useState(me.agent?.kind === 'other' ? me.agent.name : '')
   const [code, setCode] = useState('')
@@ -215,7 +228,8 @@ function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: strin
   const chosen = AGENTS.find((a) => a.kind === kind) ?? AGENTS[0]
   const display = kind === 'other' ? name.trim() || 'your agent' : chosen.name
   const r = me.relay
-  const found = !!(me.agent && me.agent.kind === kind && r?.chat_found)
+  // when adding, "found" means a new agent got selected
+  const found = !!(me.agent && me.agent.kind === kind && r?.chat_found && (!adding || me.agent.id !== startId))
 
   // a known agent appeared while on this screen
   useEffect(() => {
@@ -270,6 +284,7 @@ function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: strin
           <>
             <button className="cta big" onClick={() => save(kind, k.handle!)}>Yes, {k.name} <ArrowRight size={20} /></button>
             <button className="ob-link" onClick={() => setMode('hi')}>Someone else</button>
+            {adding && <button className="ob-link" onClick={cancel}>Cancel</button>}
           </>
         }
       />
@@ -319,16 +334,23 @@ function PickAgent({ me, next, say }: { me: Me; next: () => void; say: (m: strin
           <div className="ob-row">
             <button className="ob-link" onClick={copy}>{copied ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy instead</>}</button>
             <button className="ob-link" onClick={() => setMode('type')}>Type the number</button>
+            {adding && <button className="ob-link" onClick={cancel}>Cancel</button>}
           </div>
         </>
       }
     >
       <div className="agent-pills">
-        {AGENTS.filter((a) => a.ready).map((a) => (
-          <button key={a.kind} className={`agent-pill glass ${kind === a.kind ? 'on' : ''}`} onClick={() => setKind(a.kind)}>
-            <Character agent={a.kind} mood="idle" size={24} /> {a.kind === 'other' ? 'Other' : a.name}
-          </button>
-        ))}
+        {AGENTS.map((a) =>
+          a.ready ? (
+            <button key={a.kind} className={`agent-pill glass ${kind === a.kind ? 'on' : ''}`} onClick={() => setKind(a.kind)}>
+              <Character agent={a.kind} mood="idle" size={24} /> {a.kind === 'other' ? 'Other' : a.name}
+            </button>
+          ) : (
+            <button key={a.kind} className="agent-pill glass soon" onClick={() => say(`${a.name} lives on WhatsApp. Orby works through iMessage today, so it's coming soon.`)}>
+              <Character agent={a.kind} mood="off" size={24} /> {a.name} <em>Soon</em>
+            </button>
+          ),
+        )}
       </div>
       {kind === 'other' && <input className="input ob-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Its name" maxLength={40} />}
       <div className="imsg">{message || <Dots />}</div>

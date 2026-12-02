@@ -70,6 +70,8 @@ func main() {
 	mux.HandleFunc("GET /api/events", a.auth(a.events))
 	mux.HandleFunc("PUT /api/agent", a.auth(a.saveAgent))
 	mux.HandleFunc("POST /api/agent/find", a.auth(a.findAgent))
+	mux.HandleFunc("POST /api/agents/{id}/select", a.auth(a.selectAgent))
+	mux.HandleFunc("DELETE /api/agents/{id}", a.auth(a.removeAgent))
 	mux.HandleFunc("POST /api/agent/resend-rules", a.auth(a.resendRules))
 	mux.HandleFunc("PUT /api/settings", a.auth(a.saveSettings))
 	mux.HandleFunc("POST /api/relay/code", a.auth(a.pairCode))
