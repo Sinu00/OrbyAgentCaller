@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Character, lookFor } from './components/Character'
 import { ArrowIn, ArrowOut, Bell, Bolt, Gear, Laptop, Phone, Plus, Share, Waves } from './components/Icons'
 import { ago, api, duration, enablePush, isIOS, isStandalone, pushEnabled, pushSupported, type Me } from './lib'
-import { Backdrop } from './ui'
+import { AGENTS, Backdrop, SOON_WHY } from './ui'
 
 export function Home({ me, refresh, onCall, onSetup, say }: {
   me: Me
@@ -185,7 +185,7 @@ function Settings({ me, refresh, close, onSetup, say }: {
         <div className="sheet-row">
           <div>
             <b>Add an agent</b>
-            <small>Dots, or any agent you text on iMessage</small>
+            <small>Instinct or Dots. More are coming soon</small>
           </div>
           <button className="small" onClick={() => { close(); onSetup('agent') }}>Add</button>
         </div>
@@ -268,11 +268,7 @@ function Settings({ me, refresh, close, onSetup, say }: {
   )
 }
 
-// ---- your agents: tap to switch, + to add, and what's coming --------------------------------
-
-const SOON = [
-  { kind: 'muse', name: 'Muse', why: "Muse lives on WhatsApp. Orby works through iMessage today, so Muse is coming soon." },
-]
+// ---- your agents: Instinct · Dots · Muse (soon) · Other (soon) ------------------------------------
 
 function AgentRow({ me, refresh, say, onAdd }: { me: Me; refresh: () => void; say: (m: string) => void; onAdd: () => void }) {
   const agents = me.agents?.length ? me.agents : me.agent ? [me.agent] : []
@@ -285,20 +281,35 @@ function AgentRow({ me, refresh, say, onAdd }: { me: Me; refresh: () => void; sa
       say((e as Error).message)
     }
   }
+  // the fixed lineup, plus any agent added before "Other" became "soon"
+  const extra = agents.filter((a) => !AGENTS.some((x) => x.ready && x.kind === a.kind))
   return (
     <div className="agent-row" role="list">
-      {agents.map((a) => (
-        <button key={a.id} role="listitem" className={`agent-dot ${a.id === me.agent?.id ? 'on' : ''}`} onClick={() => select(a.id)} aria-pressed={a.id === me.agent?.id}>
+      {AGENTS.filter((x) => x.ready).map((x) => {
+        const mine = agents.find((a) => a.kind === x.kind)
+        if (!mine) {
+          return (
+            <button key={x.kind} role="listitem" className="agent-dot add" onClick={onAdd} aria-label={`Add ${x.name}`}>
+              <span className="agent-dot-orb"><Character agent={x.kind} mood="idle" size={44} /><b className="agent-dot-plus"><Plus size={12} /></b></span>
+              <span className="agent-dot-name">{x.name}</span>
+            </button>
+          )
+        }
+        return (
+          <button key={x.kind} role="listitem" className={`agent-dot ${mine.id === me.agent?.id ? 'on' : ''}`} onClick={() => select(mine.id)} aria-pressed={mine.id === me.agent?.id}>
+            <span className="agent-dot-orb"><Character agent={mine.kind} mood="idle" size={44} /></span>
+            <span className="agent-dot-name">{mine.name}</span>
+          </button>
+        )
+      })}
+      {extra.map((a) => (
+        <button key={a.id} role="listitem" className={`agent-dot ${a.id === me.agent?.id ? 'on' : ''}`} onClick={() => select(a.id)}>
           <span className="agent-dot-orb"><Character agent={a.kind} mood="idle" size={44} /></span>
           <span className="agent-dot-name">{a.name}</span>
         </button>
       ))}
-      <button className="agent-dot add" onClick={onAdd}>
-        <span className="agent-dot-orb glass"><Plus size={20} /></span>
-        <span className="agent-dot-name">Add</span>
-      </button>
-      {SOON.map((x) => (
-        <button key={x.kind} className="agent-dot soon" onClick={() => say(x.why)}>
+      {AGENTS.filter((x) => !x.ready).map((x) => (
+        <button key={x.kind} role="listitem" className="agent-dot soon" onClick={() => say(SOON_WHY[x.kind] ?? 'Coming soon.')}>
           <span className="agent-dot-orb"><Character agent={x.kind} mood="off" size={44} /><em>Soon</em></span>
           <span className="agent-dot-name">{x.name}</span>
         </button>

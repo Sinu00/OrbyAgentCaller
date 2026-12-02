@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Character, type Mood } from './components/Character'
 import { ArrowRight, Bell, Check, Copy, Share } from './components/Icons'
 import { api, enablePush, isIOS, isStandalone, pushEnabled, pushSupported, type Me } from './lib'
-import { AGENTS, Backdrop, CopyBox, Dots, Guide } from './ui'
+import { AGENTS, Backdrop, CopyBox, Dots, Guide, SOON_WHY } from './ui'
 
 // First run, one screen per step, phone taps only:
 //   welcome → (iPhone: add to Home Screen) → your Mac (type a 4-letter code on
@@ -217,7 +217,7 @@ function ConnectMac({ me, next }: { me: Me; next: () => void }) {
 function PickAgent({ me, next, say, adding, cancel }: { me: Me; next: () => void; say: (m: string) => void; adding?: boolean; cancel?: () => void }) {
   const have = new Set((me.agents ?? []).map((a) => a.kind))
   const known = (me.relay?.known ?? []).filter((k) => !adding || !have.has(k))
-  const firstNew = AGENTS.find((a) => a.ready && a.kind !== 'other' && !have.has(a.kind))?.kind ?? 'other'
+  const firstNew = AGENTS.find((a) => a.ready && !have.has(a.kind))?.kind ?? 'instinct'
   const [kind, setKind] = useState(adding ? known[0] ?? firstNew : me.agent?.kind ?? known[0] ?? 'instinct')
   const [startId] = useState(me.agent?.id)
   const [mode, setMode] = useState<'auto' | 'hi' | 'type'>(known.length ? 'auto' : 'hi')
@@ -346,7 +346,7 @@ function PickAgent({ me, next, say, adding, cancel }: { me: Me; next: () => void
               <Character agent={a.kind} mood="idle" size={24} /> {a.kind === 'other' ? 'Other' : a.name}
             </button>
           ) : (
-            <button key={a.kind} className="agent-pill glass soon" onClick={() => say(`${a.name} lives on WhatsApp. Orby works through iMessage today, so it's coming soon.`)}>
+            <button key={a.kind} className="agent-pill glass soon" onClick={() => say(SOON_WHY[a.kind] ?? 'Coming soon.')}>
               <Character agent={a.kind} mood="off" size={24} /> {a.name} <em>Soon</em>
             </button>
           ),

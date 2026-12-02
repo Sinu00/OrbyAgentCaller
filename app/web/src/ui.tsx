@@ -6,7 +6,7 @@ export const AGENTS: { kind: string; name: string; blurb: string; ready: boolean
   { kind: 'instinct', name: 'Instinct', blurb: 'The assistant you text on WhatsApp or iMessage', ready: true, handle: '+16505056934' },
   { kind: 'dots', name: 'Dots', blurb: "OpenAI's agent on iMessage", ready: true },
   { kind: 'muse', name: 'Muse', blurb: "Meta's agent (WhatsApp, coming later)", ready: false },
-  { kind: 'other', name: 'Another agent', blurb: 'Any agent that texts you on iMessage', ready: true },
+  { kind: 'other', name: 'Other', blurb: 'More agents on iMessage (coming soon)', ready: false },
 ]
 
 export function Backdrop({ hue }: { hue?: string }) {
@@ -133,4 +133,10 @@ export function Guide({ say, mood = 'idle', size = 190, agent = 'instinct' }: { 
       </div>
     </div>
   )
+}
+
+// Why an agent isn't available yet (shown when someone taps it).
+export const SOON_WHY: Record<string, string> = {
+  muse: 'Muse lives on WhatsApp. Orby works through iMessage today, so Muse is coming soon.',
+  other: 'More agents are coming soon. Today Orby works with Instinct and Dots.',
 }
